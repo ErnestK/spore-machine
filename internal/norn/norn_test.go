@@ -2,12 +2,48 @@ package norn
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"sporemachine/internal/spawnproto"
 	"sporemachine/internal/sporepb"
 )
+
+// TestSpawnPassesOwnIdentityAsParentID locks in a real bug found by actually
+// running the swarm: norn used to launch children with no --parent-id at
+// all, so the growth graph (SRS 012/013) never had any edges — every node
+// looked parentless. nodeBinary here is a tiny shell script that just dumps
+// its own args to a file, so we can inspect exactly what spawn() passed.
+func TestSpawnPassesOwnIdentityAsParentID(t *testing.T) {
+	dir := t.TempDir()
+	argsFile := filepath.Join(dir, "args.txt")
+	script := filepath.Join(dir, "fake-node.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$@\" > "+argsFile+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	n := &Norn{genesis: &sporepb.Genesis{}, ownIdentity: "parent-node-123", nodeBinary: script}
+	if _, err := n.spawn("child-abc", 1, nil); err != nil {
+		t.Fatalf("spawn() error: %v", err)
+	}
+
+	// The script runs asynchronously (cmd.Start, not Run) — poll briefly for it.
+	var got []byte
+	deadline := time.Now().Add(10 * time.Second) // generous: flaky at 2s under full-suite load
+	for time.Now().Before(deadline) {
+		if b, err := os.ReadFile(argsFile); err == nil {
+			got = b
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(string(got), "--parent-id=parent-node-123") {
+		t.Errorf("spawn() args = %q, want to contain --parent-id=parent-node-123", got)
+	}
+}
 
 func TestSpawnIntervalFallsBackToDefault(t *testing.T) {
 	tests := []struct {

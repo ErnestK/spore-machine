@@ -24,17 +24,18 @@ import (
 type Norn struct {
 	genesis       *sporepb.Genesis
 	ownGeneration int32
+	ownIdentity   string
 	proposals     chan<- spawnproto.SpawnProposal
 	completions   chan<- spawnproto.SpawnCompleted
 	nodeBinary    string
 }
 
-func New(genesis *sporepb.Genesis, ownGeneration int32, proposals chan<- spawnproto.SpawnProposal, completions chan<- spawnproto.SpawnCompleted) *Norn {
+func New(genesis *sporepb.Genesis, ownGeneration int32, ownIdentity string, proposals chan<- spawnproto.SpawnProposal, completions chan<- spawnproto.SpawnCompleted) *Norn {
 	nodeBinary, err := os.Executable()
 	if err != nil {
 		nodeBinary = os.Args[0]
 	}
-	return &Norn{genesis: genesis, ownGeneration: ownGeneration, proposals: proposals, completions: completions, nodeBinary: nodeBinary}
+	return &Norn{genesis: genesis, ownGeneration: ownGeneration, ownIdentity: ownIdentity, proposals: proposals, completions: completions, nodeBinary: nodeBinary}
 }
 
 // spawnInterval resolves how often to propose a candidate; falls back to a
@@ -119,6 +120,7 @@ func (n *Norn) spawn(candidateID string, generation int32, seedContacts []string
 	args := []string{
 		"--genesis-b64=" + genesisB64,
 		"--identity=" + candidateID,
+		"--parent-id=" + n.ownIdentity,
 		"--generation=" + strconv.Itoa(int(generation)),
 		"--seed-contacts=" + strings.Join(seedContacts, ","),
 		"--host=127.0.0.1",

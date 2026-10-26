@@ -89,8 +89,8 @@ func New(cfg Config, createdAtUTC string) (*Node, error) {
 
 	proposals := make(chan spawnproto.SpawnProposal)
 	completions := make(chan spawnproto.SpawnCompleted)
-	spawnCtl := spawncontrol.New(cfg.Genesis, cfg.Generation, mem)
-	n := norn.New(cfg.Genesis, cfg.Generation, proposals, completions)
+	spawnCtl := spawncontrol.New(cfg.Genesis, cfg.Generation, mem, selfAddress)
+	n := norn.New(cfg.Genesis, cfg.Generation, cfg.Identity, proposals, completions)
 
 	var metricsPublicKey [32]byte
 	copy(metricsPublicKey[:], cfg.Genesis.GetMetricsEncryptionPublicKey())

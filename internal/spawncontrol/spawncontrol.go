@@ -20,13 +20,14 @@ type Controller struct {
 	genesis       *sporepb.Genesis
 	ownGeneration int32
 	mem           *membership.Membership
+	selfAddress   string
 
 	batch       []string // addresses of this batch's spawned children
 	pausedSince time.Time
 }
 
-func New(genesis *sporepb.Genesis, ownGeneration int32, mem *membership.Membership) *Controller {
-	return &Controller{genesis: genesis, ownGeneration: ownGeneration, mem: mem}
+func New(genesis *sporepb.Genesis, ownGeneration int32, mem *membership.Membership, selfAddress string) *Controller {
+	return &Controller{genesis: genesis, ownGeneration: ownGeneration, mem: mem, selfAddress: selfAddress}
 }
 
 func (c *Controller) batchSize() int {
@@ -83,7 +84,11 @@ func (c *Controller) decide() spawnproto.SpawnDecision {
 	if maxDepth := c.genesis.GetSpawnRules().GetMaxGenerationDepth(); maxDepth > 0 && candidateGeneration > maxDepth {
 		return spawnproto.SpawnDecision{Agree: false}
 	}
-	return spawnproto.SpawnDecision{Agree: true, SeedContacts: c.mem.AllAlivePeers()}
+	// Include our own address even with no known peers yet, so the child has
+	// someone to ping — otherwise a freshly-started node's first child could
+	// never join (found by running the swarm live, not by a test).
+	seedContacts := append([]string{c.selfAddress}, c.mem.AllAlivePeers()...)
+	return spawnproto.SpawnDecision{Agree: true, SeedContacts: seedContacts}
 }
 
 func (c *Controller) anyBatchMemberAlive() bool {

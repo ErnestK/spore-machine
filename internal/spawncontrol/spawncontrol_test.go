@@ -16,14 +16,39 @@ func newTestMembership(alive ...string) *membership.Membership {
 
 func TestDecideAgreesWithinDepthAndBatch(t *testing.T) {
 	mem := newTestMembership("peer1", "peer2")
-	c := &Controller{genesis: &sporepb.Genesis{}, ownGeneration: 0, mem: mem}
+	c := &Controller{genesis: &sporepb.Genesis{}, ownGeneration: 0, mem: mem, selfAddress: "self"}
 
 	got := c.decide()
 	if !got.Agree {
 		t.Fatalf("decide() = %+v, want Agree:true", got)
 	}
-	if len(got.SeedContacts) != len(mem.AllAlivePeers()) {
-		t.Fatalf("SeedContacts = %v, want all alive peers %v", got.SeedContacts, mem.AllAlivePeers())
+	// SeedContacts must include this node's own address, not just its known
+	// peers — otherwise the very first child spawned off a fresh node (whose
+	// membership is still empty) has nothing to ping and can never join.
+	if len(got.SeedContacts) != len(mem.AllAlivePeers())+1 {
+		t.Fatalf("SeedContacts = %v, want all alive peers %v plus self", got.SeedContacts, mem.AllAlivePeers())
+	}
+	found := false
+	for _, addr := range got.SeedContacts {
+		if addr == "self" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("SeedContacts = %v, want to include own address %q", got.SeedContacts, "self")
+	}
+}
+
+func TestDecideSeedContactsIncludesSelfEvenWithNoKnownPeers(t *testing.T) {
+	mem := newTestMembership() // fresh node, no known peers yet
+	c := &Controller{genesis: &sporepb.Genesis{}, mem: mem, selfAddress: "self"}
+
+	got := c.decide()
+	if !got.Agree {
+		t.Fatalf("decide() = %+v, want Agree:true", got)
+	}
+	if len(got.SeedContacts) != 1 || got.SeedContacts[0] != "self" {
+		t.Fatalf("SeedContacts = %v, want exactly [\"self\"] (the child must have someone to ping)", got.SeedContacts)
 	}
 }
 
@@ -148,7 +173,7 @@ func TestPauseForDefaultsAndOverride(t *testing.T) {
 func TestRunStartsPauseExactlyAtBatchSize(t *testing.T) {
 	genesis := &sporepb.Genesis{SpawnRules: &sporepb.SpawnRules{MaxChildrenPerBatch: 2}}
 	mem := newTestMembership()
-	c := New(genesis, 0, mem)
+	c := New(genesis, 0, mem, "self")
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
