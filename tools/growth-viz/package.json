@@ -1,0 +1,14 @@
+{
+  "name": "growth-viz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Renders SporeMachine's growth.csv (from `chronicle export-csv`) as an animated top-down tree GIF, using d3-hierarchy for layout and canvas for drawing.",
+  "type": "module",
+  "scripts": {
+    "render": "node render.js"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.53",
+    "d3-hierarchy": "^3.1.2"
+  }
+}
