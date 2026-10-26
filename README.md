@@ -142,6 +142,10 @@ make check   # gofmt, go vet, golangci-lint, build, go test -race
 
 Requires [`golangci-lint`](https://golangci-lint.run/) installed locally; CI (`.github/workflows/ci.yml`) runs the same checks on every push/PR.
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
