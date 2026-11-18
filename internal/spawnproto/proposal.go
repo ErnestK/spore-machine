@@ -19,3 +19,13 @@ type SpawnCompleted struct {
 	CandidateID string
 	Address     string
 }
+
+// SpawnSignal is sent by node-spawn-control to norn when the node's need for
+// more children changes: SignalPause when it has N living children,
+// SignalResume when a child died and there is a free slot again.
+type SpawnSignal int
+
+const (
+	SignalPause SpawnSignal = iota + 1
+	SignalResume
+)

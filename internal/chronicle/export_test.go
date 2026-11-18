@@ -9,16 +9,16 @@ import (
 	"sporemachine/internal/sporepb"
 )
 
-func TestWriteGrowthCSV_DedupesByNodeID_KeepsFirstSeen(t *testing.T) {
+func TestWriteSporeprintCSV_DedupesByNodeID_KeepsFirstSeen(t *testing.T) {
 	snapshots := []*sporepb.MetricsSnapshot{
 		{NodeId: "node-a", CreatedAtUtc: "2026-01-01T00:00:00Z", ParentId: ""},
 		{NodeId: "node-b", CreatedAtUtc: "2026-01-02T00:00:00Z", ParentId: "node-a"},
 		{NodeId: "node-a", CreatedAtUtc: "2026-01-01T00:03:00Z", ParentId: ""}, // later snapshot, same node — must be skipped
 	}
 
-	out := filepath.Join(t.TempDir(), "growth.csv")
-	if err := WriteGrowthCSV(snapshots, out); err != nil {
-		t.Fatalf("WriteGrowthCSV: %v", err)
+	out := filepath.Join(t.TempDir(), "sporeprint.csv")
+	if err := WriteSporeprintCSV(snapshots, out); err != nil {
+		t.Fatalf("WriteSporeprintCSV: %v", err)
 	}
 
 	f, err := os.Open(out)
@@ -48,10 +48,10 @@ func TestWriteGrowthCSV_DedupesByNodeID_KeepsFirstSeen(t *testing.T) {
 	}
 }
 
-func TestWriteGrowthCSV_EmptyInput(t *testing.T) {
-	out := filepath.Join(t.TempDir(), "growth.csv")
-	if err := WriteGrowthCSV(nil, out); err != nil {
-		t.Fatalf("WriteGrowthCSV(nil): %v", err)
+func TestWriteSporeprintCSV_EmptyInput(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "sporeprint.csv")
+	if err := WriteSporeprintCSV(nil, out); err != nil {
+		t.Fatalf("WriteSporeprintCSV(nil): %v", err)
 	}
 	data, err := os.ReadFile(out)
 	if err != nil {

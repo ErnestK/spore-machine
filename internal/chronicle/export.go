@@ -38,10 +38,11 @@ func ReadSnapshots(store *storage.Store, pub, priv [32]byte) ([]*sporepb.Metrics
 	return out, nil
 }
 
-// WriteGrowthCSV writes one row per distinct node_id (birth data is static
+// WriteSporeprintCSV writes sporeprint.csv, the first version of the file
+// the jelly reads (ADR 032): one row per distinct node_id (birth data is static
 // across a node's snapshots). died_at_utc is always empty in v0 — there is
 // no decided mechanism yet for recording a node's death time.
-func WriteGrowthCSV(snapshots []*sporepb.MetricsSnapshot, outPath string) error {
+func WriteSporeprintCSV(snapshots []*sporepb.MetricsSnapshot, outPath string) error {
 	seen := make(map[string]bool)
 	f, err := os.Create(outPath)
 	if err != nil {

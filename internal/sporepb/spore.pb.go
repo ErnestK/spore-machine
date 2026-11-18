@@ -24,8 +24,8 @@ const (
 type SpawnMode int32
 
 const (
-	SpawnMode_PROCESS SpawnMode = 0 // implemented in v0
-	SpawnMode_DOCKER  SpawnMode = 1 // reserved, not implemented
+	SpawnMode_PROCESS SpawnMode = 0 // a child is a separate OS process on the same host
+	SpawnMode_DOCKER  SpawnMode = 1 // a child is installed into another machine's Docker container
 )
 
 // Enum value maps for SpawnMode.
@@ -211,10 +211,11 @@ func (TreeKind) EnumDescriptor() ([]byte, []int) {
 type SpawnRules struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	MaxGenerationDepth   int32                  `protobuf:"varint,1,opt,name=max_generation_depth,json=maxGenerationDepth,proto3" json:"max_generation_depth,omitempty"`
-	SpawnIntervalSeconds int32                  `protobuf:"varint,2,opt,name=spawn_interval_seconds,json=spawnIntervalSeconds,proto3" json:"spawn_interval_seconds,omitempty"`
+	SpawnIntervalSeconds int32                  `protobuf:"varint,2,opt,name=spawn_interval_seconds,json=spawnIntervalSeconds,proto3" json:"spawn_interval_seconds,omitempty"` // used by norn without a biome only
 	SpawnMode            SpawnMode              `protobuf:"varint,3,opt,name=spawn_mode,json=spawnMode,proto3,enum=spore.SpawnMode" json:"spawn_mode,omitempty"`
-	MaxChildrenPerBatch  int32                  `protobuf:"varint,4,opt,name=max_children_per_batch,json=maxChildrenPerBatch,proto3" json:"max_children_per_batch,omitempty"` // 0 = default (5)
-	BatchPauseSeconds    int32                  `protobuf:"varint,5,opt,name=batch_pause_seconds,json=batchPauseSeconds,proto3" json:"batch_pause_seconds,omitempty"`         // 0 = default (900 = 15 min)
+	MaxChildrenPerNode   int32                  `protobuf:"varint,4,opt,name=max_children_per_node,json=maxChildrenPerNode,proto3" json:"max_children_per_node,omitempty"` // N living children per node (was max_children_per_batch), 0 = default (5)
+	ActiveListSize       int32                  `protobuf:"varint,6,opt,name=active_list_size,json=activeListSize,proto3" json:"active_list_size,omitempty"`               // size of the active neighbour list, 0 = default (5)
+	BiomeAddress         string                 `protobuf:"bytes,7,opt,name=biome_address,json=biomeAddress,proto3" json:"biome_address,omitempty"`                        // host:port of sporebiome's Spawn service, empty = no biome
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -270,18 +271,25 @@ func (x *SpawnRules) GetSpawnMode() SpawnMode {
 	return SpawnMode_PROCESS
 }
 
-func (x *SpawnRules) GetMaxChildrenPerBatch() int32 {
+func (x *SpawnRules) GetMaxChildrenPerNode() int32 {
 	if x != nil {
-		return x.MaxChildrenPerBatch
+		return x.MaxChildrenPerNode
 	}
 	return 0
 }
 
-func (x *SpawnRules) GetBatchPauseSeconds() int32 {
+func (x *SpawnRules) GetActiveListSize() int32 {
 	if x != nil {
-		return x.BatchPauseSeconds
+		return x.ActiveListSize
 	}
 	return 0
+}
+
+func (x *SpawnRules) GetBiomeAddress() string {
+	if x != nil {
+		return x.BiomeAddress
+	}
+	return ""
 }
 
 type Genesis struct {
@@ -290,6 +298,7 @@ type Genesis struct {
 	OwnerPublicKey             []byte                 `protobuf:"bytes,2,opt,name=owner_public_key,json=ownerPublicKey,proto3" json:"owner_public_key,omitempty"`                                       // Ed25519
 	MetricsEncryptionPublicKey []byte                 `protobuf:"bytes,3,opt,name=metrics_encryption_public_key,json=metricsEncryptionPublicKey,proto3" json:"metrics_encryption_public_key,omitempty"` // X25519
 	SpawnRules                 *SpawnRules            `protobuf:"bytes,4,opt,name=spawn_rules,json=spawnRules,proto3" json:"spawn_rules,omitempty"`
+	MetricsIntervalSeconds     int32                  `protobuf:"varint,5,opt,name=metrics_interval_seconds,json=metricsIntervalSeconds,proto3" json:"metrics_interval_seconds,omitempty"` // how often a node packs a metrics snapshot, 0 = default (180)
 	unknownFields              protoimpl.UnknownFields
 	sizeCache                  protoimpl.SizeCache
 }
@@ -350,6 +359,13 @@ func (x *Genesis) GetSpawnRules() *SpawnRules {
 		return x.SpawnRules
 	}
 	return nil
+}
+
+func (x *Genesis) GetMetricsIntervalSeconds() int32 {
+	if x != nil {
+		return x.MetricsIntervalSeconds
+	}
+	return 0
 }
 
 type Command struct {
@@ -1766,26 +1782,460 @@ func (x *MetricsSnapshot) GetMerkleSync() *MerkleSyncStats {
 	return nil
 }
 
+type NornMessage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Body:
+	//
+	//	*NornMessage_Ready
+	//	*NornMessage_Pause
+	//	*NornMessage_Confirm
+	//	*NornMessage_Decline
+	Body          isNornMessage_Body `protobuf_oneof:"body"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NornMessage) Reset() {
+	*x = NornMessage{}
+	mi := &file_spore_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NornMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NornMessage) ProtoMessage() {}
+
+func (x *NornMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NornMessage.ProtoReflect.Descriptor instead.
+func (*NornMessage) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *NornMessage) GetBody() isNornMessage_Body {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+func (x *NornMessage) GetReady() *Ready {
+	if x != nil {
+		if x, ok := x.Body.(*NornMessage_Ready); ok {
+			return x.Ready
+		}
+	}
+	return nil
+}
+
+func (x *NornMessage) GetPause() *Pause {
+	if x != nil {
+		if x, ok := x.Body.(*NornMessage_Pause); ok {
+			return x.Pause
+		}
+	}
+	return nil
+}
+
+func (x *NornMessage) GetConfirm() *Confirm {
+	if x != nil {
+		if x, ok := x.Body.(*NornMessage_Confirm); ok {
+			return x.Confirm
+		}
+	}
+	return nil
+}
+
+func (x *NornMessage) GetDecline() *Decline {
+	if x != nil {
+		if x, ok := x.Body.(*NornMessage_Decline); ok {
+			return x.Decline
+		}
+	}
+	return nil
+}
+
+type isNornMessage_Body interface {
+	isNornMessage_Body()
+}
+
+type NornMessage_Ready struct {
+	Ready *Ready `protobuf:"bytes,1,opt,name=ready,proto3,oneof"` // stand at the end of the queue
+}
+
+type NornMessage_Pause struct {
+	Pause *Pause `protobuf:"bytes,2,opt,name=pause,proto3,oneof"` // leave the queue while the node has N living children
+}
+
+type NornMessage_Confirm struct {
+	Confirm *Confirm `protobuf:"bytes,3,opt,name=confirm,proto3,oneof"` // the node agreed, installation starts
+}
+
+type NornMessage_Decline struct {
+	Decline *Decline `protobuf:"bytes,4,opt,name=decline,proto3,oneof"` // the node refused or there is a problem
+}
+
+func (*NornMessage_Ready) isNornMessage_Body() {}
+
+func (*NornMessage_Pause) isNornMessage_Body() {}
+
+func (*NornMessage_Confirm) isNornMessage_Body() {}
+
+func (*NornMessage_Decline) isNornMessage_Body() {}
+
+type Ready struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	RequesterMachine string                 `protobuf:"bytes,1,opt,name=requester_machine,json=requesterMachine,proto3" json:"requester_machine,omitempty"` // machine of this norn, for the biome's log
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *Ready) Reset() {
+	*x = Ready{}
+	mi := &file_spore_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Ready) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Ready) ProtoMessage() {}
+
+func (x *Ready) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Ready.ProtoReflect.Descriptor instead.
+func (*Ready) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *Ready) GetRequesterMachine() string {
+	if x != nil {
+		return x.RequesterMachine
+	}
+	return ""
+}
+
+type Pause struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Pause) Reset() {
+	*x = Pause{}
+	mi := &file_spore_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Pause) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Pause) ProtoMessage() {}
+
+func (x *Pause) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Pause.ProtoReflect.Descriptor instead.
+func (*Pause) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{29}
+}
+
+type Confirm struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OfferId       string                 `protobuf:"bytes,1,opt,name=offer_id,json=offerId,proto3" json:"offer_id,omitempty"`
+	NodeUuid      string                 `protobuf:"bytes,2,opt,name=node_uuid,json=nodeUuid,proto3" json:"node_uuid,omitempty"` // UUID of the child (ADR 035)
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Confirm) Reset() {
+	*x = Confirm{}
+	mi := &file_spore_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Confirm) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Confirm) ProtoMessage() {}
+
+func (x *Confirm) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Confirm.ProtoReflect.Descriptor instead.
+func (*Confirm) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *Confirm) GetOfferId() string {
+	if x != nil {
+		return x.OfferId
+	}
+	return ""
+}
+
+func (x *Confirm) GetNodeUuid() string {
+	if x != nil {
+		return x.NodeUuid
+	}
+	return ""
+}
+
+type Decline struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OfferId       string                 `protobuf:"bytes,1,opt,name=offer_id,json=offerId,proto3" json:"offer_id,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Decline) Reset() {
+	*x = Decline{}
+	mi := &file_spore_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Decline) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Decline) ProtoMessage() {}
+
+func (x *Decline) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Decline.ProtoReflect.Descriptor instead.
+func (*Decline) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *Decline) GetOfferId() string {
+	if x != nil {
+		return x.OfferId
+	}
+	return ""
+}
+
+func (x *Decline) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type BiomeMessage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Body:
+	//
+	//	*BiomeMessage_Offer
+	Body          isBiomeMessage_Body `protobuf_oneof:"body"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BiomeMessage) Reset() {
+	*x = BiomeMessage{}
+	mi := &file_spore_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BiomeMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BiomeMessage) ProtoMessage() {}
+
+func (x *BiomeMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BiomeMessage.ProtoReflect.Descriptor instead.
+func (*BiomeMessage) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *BiomeMessage) GetBody() isBiomeMessage_Body {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+func (x *BiomeMessage) GetOffer() *Offer {
+	if x != nil {
+		if x, ok := x.Body.(*BiomeMessage_Offer); ok {
+			return x.Offer
+		}
+	}
+	return nil
+}
+
+type isBiomeMessage_Body interface {
+	isBiomeMessage_Body()
+}
+
+type BiomeMessage_Offer struct {
+	Offer *Offer `protobuf:"bytes,1,opt,name=offer,proto3,oneof"`
+}
+
+func (*BiomeMessage_Offer) isBiomeMessage_Body() {}
+
+type Offer struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	OfferId           string                 `protobuf:"bytes,1,opt,name=offer_id,json=offerId,proto3" json:"offer_id,omitempty"`
+	Machine           string                 `protobuf:"bytes,2,opt,name=machine,proto3" json:"machine,omitempty"`                                                 // machine name to install on
+	Address           string                 `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`                                                 // child's address: machine name and port
+	DecisionTimeoutMs int64                  `protobuf:"varint,4,opt,name=decision_timeout_ms,json=decisionTimeoutMs,proto3" json:"decision_timeout_ms,omitempty"` // after this the norn treats the offer as withdrawn
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *Offer) Reset() {
+	*x = Offer{}
+	mi := &file_spore_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Offer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Offer) ProtoMessage() {}
+
+func (x *Offer) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Offer.ProtoReflect.Descriptor instead.
+func (*Offer) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *Offer) GetOfferId() string {
+	if x != nil {
+		return x.OfferId
+	}
+	return ""
+}
+
+func (x *Offer) GetMachine() string {
+	if x != nil {
+		return x.Machine
+	}
+	return ""
+}
+
+func (x *Offer) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *Offer) GetDecisionTimeoutMs() int64 {
+	if x != nil {
+		return x.DecisionTimeoutMs
+	}
+	return 0
+}
+
 var File_spore_proto protoreflect.FileDescriptor
 
 const file_spore_proto_rawDesc = "" +
 	"\n" +
-	"\vspore.proto\x12\x05spore\"\x8a\x02\n" +
+	"\vspore.proto\x12\x05spore\"\xad\x02\n" +
 	"\n" +
 	"SpawnRules\x120\n" +
 	"\x14max_generation_depth\x18\x01 \x01(\x05R\x12maxGenerationDepth\x124\n" +
 	"\x16spawn_interval_seconds\x18\x02 \x01(\x05R\x14spawnIntervalSeconds\x12/\n" +
 	"\n" +
-	"spawn_mode\x18\x03 \x01(\x0e2\x10.spore.SpawnModeR\tspawnMode\x123\n" +
-	"\x16max_children_per_batch\x18\x04 \x01(\x05R\x13maxChildrenPerBatch\x12.\n" +
-	"\x13batch_pause_seconds\x18\x05 \x01(\x05R\x11batchPauseSeconds\"\xc9\x01\n" +
+	"spawn_mode\x18\x03 \x01(\x0e2\x10.spore.SpawnModeR\tspawnMode\x121\n" +
+	"\x15max_children_per_node\x18\x04 \x01(\x05R\x12maxChildrenPerNode\x12(\n" +
+	"\x10active_list_size\x18\x06 \x01(\x05R\x0eactiveListSize\x12#\n" +
+	"\rbiome_address\x18\a \x01(\tR\fbiomeAddressJ\x04\b\x05\x10\x06\"\x83\x02\n" +
 	"\aGenesis\x12\x1d\n" +
 	"\n" +
 	"network_id\x18\x01 \x01(\tR\tnetworkId\x12(\n" +
 	"\x10owner_public_key\x18\x02 \x01(\fR\x0eownerPublicKey\x12A\n" +
 	"\x1dmetrics_encryption_public_key\x18\x03 \x01(\fR\x1ametricsEncryptionPublicKey\x122\n" +
 	"\vspawn_rules\x18\x04 \x01(\v2\x11.spore.SpawnRulesR\n" +
-	"spawnRules\",\n" +
+	"spawnRules\x128\n" +
+	"\x18metrics_interval_seconds\x18\x05 \x01(\x05R\x16metricsIntervalSeconds\",\n" +
 	"\aCommand\x12!\n" +
 	"\fbash_command\x18\x01 \x01(\tR\vbashCommand\"p\n" +
 	"\x11SubmitDataRequest\x12#\n" +
@@ -1886,7 +2336,30 @@ const file_spore_proto_rawDesc = "" +
 	"\bcommands\x18\v \x01(\v2\x13.spore.CommandStatsR\bcommands\x12-\n" +
 	"\astorage\x18\f \x01(\v2\x13.spore.StorageStatsR\astorage\x127\n" +
 	"\vmerkle_sync\x18\r \x01(\v2\x16.spore.MerkleSyncStatsR\n" +
-	"merkleSync*$\n" +
+	"merkleSync\"\xb9\x01\n" +
+	"\vNornMessage\x12$\n" +
+	"\x05ready\x18\x01 \x01(\v2\f.spore.ReadyH\x00R\x05ready\x12$\n" +
+	"\x05pause\x18\x02 \x01(\v2\f.spore.PauseH\x00R\x05pause\x12*\n" +
+	"\aconfirm\x18\x03 \x01(\v2\x0e.spore.ConfirmH\x00R\aconfirm\x12*\n" +
+	"\adecline\x18\x04 \x01(\v2\x0e.spore.DeclineH\x00R\adeclineB\x06\n" +
+	"\x04body\"4\n" +
+	"\x05Ready\x12+\n" +
+	"\x11requester_machine\x18\x01 \x01(\tR\x10requesterMachine\"\a\n" +
+	"\x05Pause\"A\n" +
+	"\aConfirm\x12\x19\n" +
+	"\boffer_id\x18\x01 \x01(\tR\aofferId\x12\x1b\n" +
+	"\tnode_uuid\x18\x02 \x01(\tR\bnodeUuid\"<\n" +
+	"\aDecline\x12\x19\n" +
+	"\boffer_id\x18\x01 \x01(\tR\aofferId\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"<\n" +
+	"\fBiomeMessage\x12$\n" +
+	"\x05offer\x18\x01 \x01(\v2\f.spore.OfferH\x00R\x05offerB\x06\n" +
+	"\x04body\"\x86\x01\n" +
+	"\x05Offer\x12\x19\n" +
+	"\boffer_id\x18\x01 \x01(\tR\aofferId\x12\x18\n" +
+	"\amachine\x18\x02 \x01(\tR\amachine\x12\x18\n" +
+	"\aaddress\x18\x03 \x01(\tR\aaddress\x12.\n" +
+	"\x13decision_timeout_ms\x18\x04 \x01(\x03R\x11decisionTimeoutMs*$\n" +
 	"\tSpawnMode\x12\v\n" +
 	"\aPROCESS\x10\x00\x12\n" +
 	"\n" +
@@ -1912,7 +2385,9 @@ const file_spore_proto_rawDesc = "" +
 	"\n" +
 	"MerkleLeaf\x12\x18.spore.MerkleLeafRequest\x1a\x19.spore.MerkleLeafResponse\x12A\n" +
 	"\n" +
-	"GetObjects\x12\x18.spore.GetObjectsRequest\x1a\x19.spore.GetObjectsResponseB\x1fZ\x1dsporemachine/internal/sporepbb\x06proto3"
+	"GetObjects\x12\x18.spore.GetObjectsRequest\x1a\x19.spore.GetObjectsResponse2=\n" +
+	"\x05Spawn\x124\n" +
+	"\x05Queue\x12\x12.spore.NornMessage\x1a\x13.spore.BiomeMessage(\x010\x01B\x1fZ\x1dsporemachine/internal/sporepbb\x06proto3"
 
 var (
 	file_spore_proto_rawDescOnce sync.Once
@@ -1927,7 +2402,7 @@ func file_spore_proto_rawDescGZIP() []byte {
 }
 
 var file_spore_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_spore_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_spore_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_spore_proto_goTypes = []any{
 	(SpawnMode)(0),                 // 0: spore.SpawnMode
 	(DataType)(0),                  // 1: spore.DataType
@@ -1960,6 +2435,13 @@ var file_spore_proto_goTypes = []any{
 	(*StorageStats)(nil),           // 28: spore.StorageStats
 	(*MerkleSyncStats)(nil),        // 29: spore.MerkleSyncStats
 	(*MetricsSnapshot)(nil),        // 30: spore.MetricsSnapshot
+	(*NornMessage)(nil),            // 31: spore.NornMessage
+	(*Ready)(nil),                  // 32: spore.Ready
+	(*Pause)(nil),                  // 33: spore.Pause
+	(*Confirm)(nil),                // 34: spore.Confirm
+	(*Decline)(nil),                // 35: spore.Decline
+	(*BiomeMessage)(nil),           // 36: spore.BiomeMessage
+	(*Offer)(nil),                  // 37: spore.Offer
 }
 var file_spore_proto_depIdxs = []int32{
 	0,  // 0: spore.SpawnRules.spawn_mode:type_name -> spore.SpawnMode
@@ -1979,27 +2461,34 @@ var file_spore_proto_depIdxs = []int32{
 	27, // 14: spore.MetricsSnapshot.commands:type_name -> spore.CommandStats
 	28, // 15: spore.MetricsSnapshot.storage:type_name -> spore.StorageStats
 	29, // 16: spore.MetricsSnapshot.merkle_sync:type_name -> spore.MerkleSyncStats
-	7,  // 17: spore.NodeService.SubmitData:input_type -> spore.SubmitDataRequest
-	10, // 18: spore.NodeService.SubmitTerminate:input_type -> spore.TerminateRequest
-	13, // 19: spore.NodeService.Ping:input_type -> spore.PingRequest
-	15, // 20: spore.NodeService.PingIndirect:input_type -> spore.IndirectPingRequest
-	17, // 21: spore.NodeService.GossipRound:input_type -> spore.GossipExchange
-	19, // 22: spore.NodeService.MerkleChildren:input_type -> spore.MerkleChildrenRequest
-	22, // 23: spore.NodeService.MerkleLeaf:input_type -> spore.MerkleLeafRequest
-	25, // 24: spore.NodeService.GetObjects:input_type -> spore.GetObjectsRequest
-	8,  // 25: spore.NodeService.SubmitData:output_type -> spore.SubmitAck
-	11, // 26: spore.NodeService.SubmitTerminate:output_type -> spore.TerminateAck
-	14, // 27: spore.NodeService.Ping:output_type -> spore.PingResponse
-	16, // 28: spore.NodeService.PingIndirect:output_type -> spore.IndirectPingResponse
-	17, // 29: spore.NodeService.GossipRound:output_type -> spore.GossipExchange
-	21, // 30: spore.NodeService.MerkleChildren:output_type -> spore.MerkleChildrenResponse
-	24, // 31: spore.NodeService.MerkleLeaf:output_type -> spore.MerkleLeafResponse
-	26, // 32: spore.NodeService.GetObjects:output_type -> spore.GetObjectsResponse
-	25, // [25:33] is the sub-list for method output_type
-	17, // [17:25] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	32, // 17: spore.NornMessage.ready:type_name -> spore.Ready
+	33, // 18: spore.NornMessage.pause:type_name -> spore.Pause
+	34, // 19: spore.NornMessage.confirm:type_name -> spore.Confirm
+	35, // 20: spore.NornMessage.decline:type_name -> spore.Decline
+	37, // 21: spore.BiomeMessage.offer:type_name -> spore.Offer
+	7,  // 22: spore.NodeService.SubmitData:input_type -> spore.SubmitDataRequest
+	10, // 23: spore.NodeService.SubmitTerminate:input_type -> spore.TerminateRequest
+	13, // 24: spore.NodeService.Ping:input_type -> spore.PingRequest
+	15, // 25: spore.NodeService.PingIndirect:input_type -> spore.IndirectPingRequest
+	17, // 26: spore.NodeService.GossipRound:input_type -> spore.GossipExchange
+	19, // 27: spore.NodeService.MerkleChildren:input_type -> spore.MerkleChildrenRequest
+	22, // 28: spore.NodeService.MerkleLeaf:input_type -> spore.MerkleLeafRequest
+	25, // 29: spore.NodeService.GetObjects:input_type -> spore.GetObjectsRequest
+	31, // 30: spore.Spawn.Queue:input_type -> spore.NornMessage
+	8,  // 31: spore.NodeService.SubmitData:output_type -> spore.SubmitAck
+	11, // 32: spore.NodeService.SubmitTerminate:output_type -> spore.TerminateAck
+	14, // 33: spore.NodeService.Ping:output_type -> spore.PingResponse
+	16, // 34: spore.NodeService.PingIndirect:output_type -> spore.IndirectPingResponse
+	17, // 35: spore.NodeService.GossipRound:output_type -> spore.GossipExchange
+	21, // 36: spore.NodeService.MerkleChildren:output_type -> spore.MerkleChildrenResponse
+	24, // 37: spore.NodeService.MerkleLeaf:output_type -> spore.MerkleLeafResponse
+	26, // 38: spore.NodeService.GetObjects:output_type -> spore.GetObjectsResponse
+	36, // 39: spore.Spawn.Queue:output_type -> spore.BiomeMessage
+	31, // [31:40] is the sub-list for method output_type
+	22, // [22:31] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_spore_proto_init() }
@@ -2007,15 +2496,24 @@ func file_spore_proto_init() {
 	if File_spore_proto != nil {
 		return
 	}
+	file_spore_proto_msgTypes[27].OneofWrappers = []any{
+		(*NornMessage_Ready)(nil),
+		(*NornMessage_Pause)(nil),
+		(*NornMessage_Confirm)(nil),
+		(*NornMessage_Decline)(nil),
+	}
+	file_spore_proto_msgTypes[32].OneofWrappers = []any{
+		(*BiomeMessage_Offer)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_spore_proto_rawDesc), len(file_spore_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   27,
+			NumMessages:   34,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_spore_proto_goTypes,
 		DependencyIndexes: file_spore_proto_depIdxs,

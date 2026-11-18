@@ -23,7 +23,7 @@ func newTestCollector(t *testing.T, dbPath string) (*Collector, *storage.Store, 
 	exec := commandexec.New()
 	gossip := gossipsync.New(context.Background(), store, mem, exec, ed25519.PublicKey(make([]byte, ed25519.PublicKeySize)), "self:1")
 	var metricsPub [32]byte
-	c := New("node-1", "2026-09-22T00:00:00Z", "", store, mem, exec, gossip, metricsPub)
+	c := New("node-1", "2026-09-22T00:00:00Z", "", store, mem, exec, gossip, metricsPub, 0)
 	return c, store, gossip
 }
 

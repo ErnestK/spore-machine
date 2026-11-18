@@ -19,6 +19,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"sporemachine/internal/cryptoutil"
+	"sporemachine/internal/dockerctl"
 	"sporemachine/internal/ownersettings"
 	"sporemachine/internal/rpcclient"
 	"sporemachine/internal/sporepb"
@@ -58,12 +59,28 @@ func runStart(args []string) {
 	// paper_point for the math on why 10/5 (the old defaults) was not.
 	maxGenerationDepth := fs.Int("max-generation-depth", 5, "Genesis.SpawnRules.max_generation_depth")
 	spawnIntervalSeconds := fs.Int("spawn-interval-seconds", 600, "Genesis.SpawnRules.spawn_interval_seconds")
-	maxChildrenPerBatch := fs.Int("max-children-per-batch", 3, "Genesis.SpawnRules.max_children_per_batch")
-	batchPauseSeconds := fs.Int("batch-pause-seconds", 900, "Genesis.SpawnRules.batch_pause_seconds")
+	maxChildrenPerNode := fs.Int("max-children-per-node", 3, "Genesis.SpawnRules.max_children_per_node: N living children per node")
+	activeListSize := fs.Int("active-list-size", 5, "Genesis.SpawnRules.active_list_size")
+	spawnModeName := fs.String("spawn-mode", "process", "how norn creates nodes: process or docker")
+	machine := fs.String("machine", "", "docker mode: name of the machine (container) to install the first node into")
+	metricsIntervalSeconds := fs.Int("metrics-interval-seconds", 0, "Genesis.metrics_interval_seconds: how often a node packs a metrics snapshot, 0 = 180")
+	biomeAddress := fs.String("biome-address", "", "Genesis.SpawnRules.biome_address: host:port of sporebiome's Spawn service; empty = no biome")
 	fs.Parse(args)
 
 	if *nodeBinary == "" {
 		log.Fatal("primogenitor: --node-binary is required")
+	}
+	var spawnMode sporepb.SpawnMode
+	switch *spawnModeName {
+	case "process":
+		spawnMode = sporepb.SpawnMode_PROCESS
+	case "docker":
+		spawnMode = sporepb.SpawnMode_DOCKER
+		if *machine == "" {
+			log.Fatal("primogenitor: --machine is required with --spawn-mode=docker")
+		}
+	default:
+		log.Fatalf("primogenitor: unknown --spawn-mode %q (want process or docker)", *spawnModeName)
 	}
 	s := loadSettingsFromPath(*settingsPath)
 
@@ -85,16 +102,23 @@ func runStart(args []string) {
 		SpawnRules: &sporepb.SpawnRules{
 			MaxGenerationDepth:   int32(*maxGenerationDepth),
 			SpawnIntervalSeconds: int32(*spawnIntervalSeconds),
-			SpawnMode:            sporepb.SpawnMode_PROCESS,
-			MaxChildrenPerBatch:  int32(*maxChildrenPerBatch),
-			BatchPauseSeconds:    int32(*batchPauseSeconds),
+			SpawnMode:            spawnMode,
+			MaxChildrenPerNode:   int32(*maxChildrenPerNode),
+			ActiveListSize:       int32(*activeListSize),
+			BiomeAddress:         *biomeAddress,
 		},
+		MetricsIntervalSeconds: int32(*metricsIntervalSeconds),
 	}
 	genesisBytes, err := proto.Marshal(genesis)
 	if err != nil {
 		log.Fatalf("primogenitor: marshal genesis: %v", err)
 	}
 	genesisB64 := base64.StdEncoding.EncodeToString(genesisBytes)
+
+	if spawnMode == sporepb.SpawnMode_DOCKER {
+		startInMachine(genesisB64, *machine, *nodeBinary, *port, s, *settingsPath)
+		return
+	}
 
 	nodeCmd := exec.Command(*nodeBinary,
 		"--genesis-b64="+genesisB64,
@@ -114,6 +138,42 @@ func runStart(args []string) {
 		log.Fatalf("primogenitor: save settings: %v", err)
 	}
 	fmt.Printf("first node started (pid=%d), node_address=%s written to %s\n", nodeCmd.Process.Pid, s.NodeAddress, *settingsPath)
+}
+
+// startInMachine installs the first node into the container of the given
+// machine through the Docker Engine. The node listens on all interfaces and
+// advertises machine:port, the name other containers resolve.
+func startInMachine(genesisB64, machine, nodeBinary string, port int, s *ownersettings.Settings, settingsPath string) {
+	binary, err := os.ReadFile(nodeBinary)
+	if err != nil {
+		log.Fatalf("primogenitor: read node binary: %v", err)
+	}
+	docker, err := dockerctl.New()
+	if err != nil {
+		log.Fatalf("primogenitor: %v", err)
+	}
+	defer docker.Close()
+
+	address := fmt.Sprintf("%s:%d", machine, port)
+	nodeArgs := []string{
+		"--genesis-b64=" + genesisB64,
+		"--identity=genesis",
+		"--generation=0",
+		"--host=0.0.0.0",
+		"--port=" + strconv.Itoa(port),
+		"--advertise-address=" + address,
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if err := docker.InstallNode(ctx, machine, "/opt/spore/genesis", binary, nodeArgs); err != nil {
+		log.Fatalf("primogenitor: install first node into %s: %v", machine, err)
+	}
+
+	s.NodeAddress = address
+	if err := s.Save(settingsPath); err != nil {
+		log.Fatalf("primogenitor: save settings: %v", err)
+	}
+	fmt.Printf("first node installed into machine %s, node_address=%s written to %s\n", machine, address, settingsPath)
 }
 
 func runSubmitFile(args []string) {

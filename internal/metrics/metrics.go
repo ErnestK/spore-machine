@@ -17,7 +17,16 @@ import (
 	"sporemachine/internal/storage"
 )
 
-const collectInterval = 3 * time.Minute
+// DefaultInterval is used when Genesis leaves metrics_interval_seconds at 0 (ADR 039).
+const DefaultInterval = 3 * time.Minute
+
+// IntervalFromGenesis turns Genesis.metrics_interval_seconds into a duration.
+func IntervalFromGenesis(seconds int32) time.Duration {
+	if seconds <= 0 {
+		return DefaultInterval
+	}
+	return time.Duration(seconds) * time.Second
+}
 
 type Collector struct {
 	nodeID       string
@@ -31,6 +40,7 @@ type Collector struct {
 
 	metricsPublicKey [32]byte
 	sampler          *procstats.Sampler
+	interval         time.Duration
 }
 
 func New(
@@ -40,7 +50,11 @@ func New(
 	exec *commandexec.Executor,
 	gossip *gossipsync.GossipSync,
 	metricsPublicKey [32]byte,
+	interval time.Duration,
 ) *Collector {
+	if interval <= 0 {
+		interval = DefaultInterval
+	}
 	return &Collector{
 		nodeID:           nodeID,
 		createdAtUTC:     createdAtUTC,
@@ -51,6 +65,7 @@ func New(
 		gossip:           gossip,
 		metricsPublicKey: metricsPublicKey,
 		sampler:          procstats.NewSampler(),
+		interval:         interval,
 	}
 }
 
@@ -61,7 +76,7 @@ func (c *Collector) Cycle() {
 }
 
 func (c *Collector) Run(ctx context.Context) {
-	ticker := time.NewTicker(collectInterval)
+	ticker := time.NewTicker(c.interval)
 	defer ticker.Stop()
 	for {
 		select {

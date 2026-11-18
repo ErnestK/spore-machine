@@ -3,6 +3,7 @@ package chronicle
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"time"
 
 	"sporemachine/internal/cryptoutil"
@@ -17,6 +18,9 @@ const rpcTimeout = 5 * time.Second
 type Syncer struct {
 	store       *storage.Store
 	nodeAddress string
+	// ContactTimeout bounds the first call, the one that shows whether the
+	// node answers at all; 0 = rpcTimeout.
+	ContactTimeout time.Duration
 }
 
 func NewSyncer(store *storage.Store, nodeAddress string) *Syncer {
@@ -39,7 +43,11 @@ func (s *Syncer) Pull(ctx context.Context) (fetched int, err error) {
 	}
 	myRoot := myTree.Root()
 
-	rpcCtx, cancel := context.WithTimeout(ctx, rpcTimeout)
+	contact := s.ContactTimeout
+	if contact <= 0 {
+		contact = rpcTimeout
+	}
+	rpcCtx, cancel := context.WithTimeout(ctx, contact)
 	resp, err := client.GossipRound(rpcCtx, &sporepb.GossipExchange{MetricsRootHash: myRoot[:]})
 	cancel()
 	if err != nil {
@@ -61,8 +69,11 @@ func (s *Syncer) Pull(ctx context.Context) (fetched int, err error) {
 			Paths: reqPaths,
 		})
 		cancel()
-		if err != nil || len(childResp.GetNodes()) != len(frontier) {
+		if err != nil {
 			return 0, err
+		}
+		if len(childResp.GetNodes()) != len(frontier) {
+			return 0, fmt.Errorf("chronicle: node answered %d merkle nodes for %d paths", len(childResp.GetNodes()), len(frontier))
 		}
 
 		var next []merkle.Path

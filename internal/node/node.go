@@ -34,7 +34,8 @@ type Config struct {
 	Generation   int32
 	SeedContacts []string
 	Host         string
-	Port         int // 0 = pick a free port
+	Port         int    // 0 = pick a free port
+	Advertise    string // address other nodes use to reach this one; empty = the listen address (in Docker: machine name and port)
 	DBPath       string
 }
 
@@ -50,6 +51,7 @@ type Node struct {
 	norn        *norn.Norn
 	proposals   chan spawnproto.SpawnProposal
 	completions chan spawnproto.SpawnCompleted
+	signals     chan spawnproto.SpawnSignal
 
 	metricsCollector *metrics.Collector
 
@@ -80,6 +82,9 @@ func New(cfg Config, createdAtUTC string) (*Node, error) {
 		return nil, fmt.Errorf("node: listen: %w", err)
 	}
 	selfAddress := lis.Addr().String()
+	if cfg.Advertise != "" {
+		selfAddress = cfg.Advertise
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -89,12 +94,15 @@ func New(cfg Config, createdAtUTC string) (*Node, error) {
 
 	proposals := make(chan spawnproto.SpawnProposal)
 	completions := make(chan spawnproto.SpawnCompleted)
+	// Cap 1: spawn-control keeps only the latest pause/resume if norn is busy.
+	signals := make(chan spawnproto.SpawnSignal, 1)
 	spawnCtl := spawncontrol.New(cfg.Genesis, cfg.Generation, mem, selfAddress)
-	n := norn.New(cfg.Genesis, cfg.Generation, cfg.Identity, proposals, completions)
+	n := norn.New(cfg.Genesis, cfg.Generation, cfg.Identity, proposals, completions, signals)
 
 	var metricsPublicKey [32]byte
 	copy(metricsPublicKey[:], cfg.Genesis.GetMetricsEncryptionPublicKey())
-	metricsCollector := metrics.New(cfg.Identity, createdAtUTC, cfg.ParentID, store, mem, exec, gossip, metricsPublicKey)
+	metricsCollector := metrics.New(cfg.Identity, createdAtUTC, cfg.ParentID, store, mem, exec, gossip, metricsPublicKey,
+		metrics.IntervalFromGenesis(cfg.Genesis.GetMetricsIntervalSeconds()))
 
 	nd := &Node{
 		cfg:              cfg,
@@ -106,6 +114,7 @@ func New(cfg Config, createdAtUTC string) (*Node, error) {
 		norn:             n,
 		proposals:        proposals,
 		completions:      completions,
+		signals:          signals,
 		metricsCollector: metricsCollector,
 		ownerPublicKey:   ownerPublicKey,
 		selfAddress:      selfAddress,
@@ -127,7 +136,7 @@ func (n *Node) Run() error {
 	go runSupervised(n.ctx, "membership", n.mem.Run, giveUp)
 	go runSupervised(n.ctx, "gossipsync", n.gossip.Run, giveUp)
 	go runSupervised(n.ctx, "spawncontrol", func(ctx context.Context) {
-		n.spawnCtl.Run(ctx, n.proposals, n.completions)
+		n.spawnCtl.Run(ctx, n.proposals, n.completions, n.signals)
 	}, giveUp)
 	go runSupervised(n.ctx, "norn", n.norn.Run, giveUp)
 	go runSupervised(n.ctx, "metrics", n.metricsCollector.Run, giveUp)

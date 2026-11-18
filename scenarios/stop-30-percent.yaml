@@ -1,0 +1,35 @@
+name: stop-30-percent          # scenario name for reading the results
+seed: 42                       # seed for event targets and gaps between births
+duration: 20m                  # the run ends here with the final Chronicle collection
+
+network:                       # network parameters the biome passes to Primogenitor (go into Genesis)
+  max_children_per_node: 5     # N living children per node
+  active_list_size: 5          # size of the active list
+  max_generation_depth: 10     # growth safeguard
+  metrics_interval: 30s        # how often a node packs its metrics; default 3m
+
+spawning:                      # when nodes are born
+  every: 1s-20s                # random gap between birth opportunities
+  per_opportunity: 1           # how many norns from the queue get an offer per opportunity
+  decision_timeout: 10s        # how long a norn has to decide
+
+machines:                      # machine groups; machine names are built from the group: east-1, east-2, ...
+  - group: east
+    zone: a1
+    count: 15
+    class: mid
+    first: false
+  - group: west
+    zone: a2
+    count: 15
+    class: mid
+    first: true                # Primogenitor puts the first node on west-1
+
+events:
+  - at: 5m
+    kind: stop_machine         # stop whole machines; a stopped machine does not come back
+    target:
+      share: 30%               # share of all machines in the scenario; or count: 3, or name: east-4
+  - at: 50%
+    kind: partition            # split into zones: no target, every zone is cut off from the others
+    for: 3m

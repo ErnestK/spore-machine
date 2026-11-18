@@ -108,7 +108,7 @@ go build ./...
      --port 17000
    ```
 
-   `start` picks debug-friendly defaults for how far and how fast the swarm can grow (`--max-generation-depth`, `--max-children-per-batch`, `--batch-pause-seconds`, `--spawn-interval-seconds`) — tune these before growing a swarm on a single machine.
+   `start` picks debug-friendly defaults for how far and how fast the swarm can grow (`--max-generation-depth`, `--max-children-per-node`, `--spawn-interval-seconds`) — tune these before growing a swarm on a single machine.
 
 3. **Submit a file or a signed command** to the running network:
 
@@ -126,10 +126,10 @@ go build ./...
 5. **Observe metrics with Chronicle** (needs its own settings file with the node address and the metrics private key):
 
    ```sh
-   go run ./cmd/chronicle run --settings chronicle-settings.yaml
+   go run ./cmd/chronicle watch --settings chronicle-settings.yaml
    # or, from a previously exported CSV:
-   go run ./cmd/chronicle export-csv --settings chronicle-settings.yaml --out growth.csv
-   go run ./cmd/chronicle render-video --in growth.csv --out growth.gif
+   go run ./cmd/chronicle export-sporeprint --settings chronicle-settings.yaml --out sporeprint.csv
+   go run ./cmd/chronicle render-video --csv sporeprint.csv --out growth.gif
    ```
 
 `cmd/node` is the node binary itself — normally launched by Primogenitor or by a parent node's `norn`, not run by hand.

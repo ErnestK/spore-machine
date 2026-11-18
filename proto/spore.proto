@@ -7,16 +7,18 @@ option go_package = "sporemachine/internal/sporepb";
 // ===== Genesis / spawn config =====
 
 enum SpawnMode {
-  PROCESS = 0; // implemented in v0
-  DOCKER = 1;  // reserved, not implemented
+  PROCESS = 0; // a child is a separate OS process on the same host
+  DOCKER = 1;  // a child is installed into another machine's Docker container
 }
 
 message SpawnRules {
+  reserved 5; // batch_pause_seconds, removed in 0.2.0 (no pause by time any more)
   int32 max_generation_depth = 1;
-  int32 spawn_interval_seconds = 2;
+  int32 spawn_interval_seconds = 2; // used by norn without a biome only
   SpawnMode spawn_mode = 3;
-  int32 max_children_per_batch = 4; // 0 = default (5)
-  int32 batch_pause_seconds = 5;    // 0 = default (900 = 15 min)
+  int32 max_children_per_node = 4;  // N living children per node (was max_children_per_batch), 0 = default (5)
+  int32 active_list_size = 6;       // size of the active neighbour list, 0 = default (5)
+  string biome_address = 7;         // host:port of sporebiome's Spawn service, empty = no biome
 }
 
 message Genesis {
@@ -24,6 +26,7 @@ message Genesis {
   bytes owner_public_key = 2;              // Ed25519
   bytes metrics_encryption_public_key = 3; // X25519
   SpawnRules spawn_rules = 4;
+  int32 metrics_interval_seconds = 5;      // how often a node packs a metrics snapshot, 0 = default (180)
 }
 
 // ===== Data =====
@@ -212,4 +215,51 @@ service NodeService {
   rpc MerkleChildren(MerkleChildrenRequest) returns (MerkleChildrenResponse);
   rpc MerkleLeaf(MerkleLeafRequest) returns (MerkleLeafResponse);
   rpc GetObjects(GetObjectsRequest) returns (GetObjectsResponse);
+}
+
+// ===== sporebiome: queue of norns (0.2.0) =====
+//
+// A norn opens one long stream to the biome and stands in a FIFO queue. The
+// biome offers a machine; the norn asks its node and answers.
+
+service Spawn {
+  rpc Queue(stream NornMessage) returns (stream BiomeMessage);
+}
+
+message NornMessage {
+  oneof body {
+    Ready ready = 1;     // stand at the end of the queue
+    Pause pause = 2;     // leave the queue while the node has N living children
+    Confirm confirm = 3; // the node agreed, installation starts
+    Decline decline = 4; // the node refused or there is a problem
+  }
+}
+
+message Ready {
+  string requester_machine = 1; // machine of this norn, for the biome's log
+}
+
+message Pause {}
+
+message Confirm {
+  string offer_id = 1;
+  string node_uuid = 2; // UUID of the child (ADR 035)
+}
+
+message Decline {
+  string offer_id = 1;
+  string reason = 2;
+}
+
+message BiomeMessage {
+  oneof body {
+    Offer offer = 1;
+  }
+}
+
+message Offer {
+  string offer_id = 1;
+  string machine = 2;            // machine name to install on
+  string address = 3;            // child's address: machine name and port
+  int64 decision_timeout_ms = 4; // after this the norn treats the offer as withdrawn
 }

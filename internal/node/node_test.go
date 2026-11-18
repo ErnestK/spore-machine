@@ -3,6 +3,7 @@ package node
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -154,5 +155,31 @@ func TestNodeStartsAndAnswersPing(t *testing.T) {
 		_ = err
 	case <-time.After(2 * time.Second):
 		t.Fatal("Run() did not return within 2s of Shutdown()")
+	}
+}
+
+func TestNewAdvertisesTheConfiguredAddress(t *testing.T) {
+	cfg := Config{Genesis: &sporepb.Genesis{}, Identity: "n1", Host: "127.0.0.1", Port: 0, DBPath: filepath.Join(t.TempDir(), "db"), Advertise: "machine-7:7000"}
+	n, err := New(cfg, time.Now().UTC().Format(time.RFC3339))
+	if err != nil {
+		t.Fatalf("New() error: %v", err)
+	}
+	defer n.listener.Close()
+	defer n.Shutdown()
+	if got := n.Address(); got != "machine-7:7000" {
+		t.Errorf("Address() = %q, want the advertised machine-7:7000, not the listen address", got)
+	}
+}
+
+func TestNewWithoutAdvertiseUsesTheListenAddress(t *testing.T) {
+	cfg := Config{Genesis: &sporepb.Genesis{}, Identity: "n2", Host: "127.0.0.1", Port: 0, DBPath: filepath.Join(t.TempDir(), "db")}
+	n, err := New(cfg, time.Now().UTC().Format(time.RFC3339))
+	if err != nil {
+		t.Fatalf("New() error: %v", err)
+	}
+	defer n.listener.Close()
+	defer n.Shutdown()
+	if got := n.Address(); !strings.HasPrefix(got, "127.0.0.1:") {
+		t.Errorf("Address() = %q, want the listen address 127.0.0.1:<port>", got)
 	}
 }

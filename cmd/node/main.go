@@ -27,6 +27,7 @@ func main() {
 	seedContacts := flag.String("seed-contacts", "", "comma-separated seed addresses")
 	host := flag.String("host", "127.0.0.1", "gRPC listen host")
 	port := flag.Int("port", 0, "port; 0 picks a free one")
+	advertise := flag.String("advertise-address", "", "address other nodes use to reach this node (machine name and port in Docker); empty = the listen address")
 	dbPath := flag.String("db", "", "bbolt file path; defaults to sporemachine-<identity>.db")
 	flag.Parse()
 
@@ -60,6 +61,7 @@ func main() {
 		SeedContacts: seeds,
 		Host:         *host,
 		Port:         *port,
+		Advertise:    *advertise,
 		DBPath:       path,
 	}
 

@@ -385,3 +385,99 @@ var NodeService_ServiceDesc = grpc.ServiceDesc{
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "spore.proto",
 }
+
+const (
+	Spawn_Queue_FullMethodName = "/spore.Spawn/Queue"
+)
+
+// SpawnClient is the client API for Spawn service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+type SpawnClient interface {
+	Queue(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[NornMessage, BiomeMessage], error)
+}
+
+type spawnClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewSpawnClient(cc grpc.ClientConnInterface) SpawnClient {
+	return &spawnClient{cc}
+}
+
+func (c *spawnClient) Queue(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[NornMessage, BiomeMessage], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &Spawn_ServiceDesc.Streams[0], Spawn_Queue_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[NornMessage, BiomeMessage]{ClientStream: stream}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Spawn_QueueClient = grpc.BidiStreamingClient[NornMessage, BiomeMessage]
+
+// SpawnServer is the server API for Spawn service.
+// All implementations must embed UnimplementedSpawnServer
+// for forward compatibility.
+type SpawnServer interface {
+	Queue(grpc.BidiStreamingServer[NornMessage, BiomeMessage]) error
+	mustEmbedUnimplementedSpawnServer()
+}
+
+// UnimplementedSpawnServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedSpawnServer struct{}
+
+func (UnimplementedSpawnServer) Queue(grpc.BidiStreamingServer[NornMessage, BiomeMessage]) error {
+	return status.Error(codes.Unimplemented, "method Queue not implemented")
+}
+func (UnimplementedSpawnServer) mustEmbedUnimplementedSpawnServer() {}
+func (UnimplementedSpawnServer) testEmbeddedByValue()               {}
+
+// UnsafeSpawnServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to SpawnServer will
+// result in compilation errors.
+type UnsafeSpawnServer interface {
+	mustEmbedUnimplementedSpawnServer()
+}
+
+func RegisterSpawnServer(s grpc.ServiceRegistrar, srv SpawnServer) {
+	// If the following call panics, it indicates UnimplementedSpawnServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&Spawn_ServiceDesc, srv)
+}
+
+func _Spawn_Queue_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(SpawnServer).Queue(&grpc.GenericServerStream[NornMessage, BiomeMessage]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Spawn_QueueServer = grpc.BidiStreamingServer[NornMessage, BiomeMessage]
+
+// Spawn_ServiceDesc is the grpc.ServiceDesc for Spawn service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var Spawn_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "spore.Spawn",
+	HandlerType: (*SpawnServer)(nil),
+	Methods:     []grpc.MethodDesc{},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "Queue",
+			Handler:       _Spawn_Queue_Handler,
+			ServerStreams: true,
+			ClientStreams: true,
+		},
+	},
+	Metadata: "spore.proto",
+}
