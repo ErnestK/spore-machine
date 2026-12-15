@@ -6,6 +6,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 
 ## [Unreleased]
 
+## [0.2.0-alpha.2] - 2026-12-15
+
 Second part of 0.2.0: an active list and a passive graph instead of SWIM, a link journal for Chronicle, `sporeprint` as an event feed and the jelly render.
 
 ### Added
