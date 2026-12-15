@@ -14,7 +14,7 @@ import (
 
 // TestSpawnPassesOwnIdentityAsParentID locks in a real bug found by actually
 // running the swarm: norn used to launch children with no --parent-id at
-// all, so the growth graph (SRS 012/013) never had any edges — every node
+// all, so the parent-child growth graph never had any edges — every node
 // looked parentless. nodeBinary here is a tiny shell script that just dumps
 // its own args to a file, so we can inspect exactly what spawn() passed.
 func TestSpawnPassesOwnIdentityAsParentID(t *testing.T) {
@@ -25,8 +25,8 @@ func TestSpawnPassesOwnIdentityAsParentID(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	n := &Norn{genesis: &sporepb.Genesis{}, ownIdentity: "parent-node-123", nodeBinary: script}
-	if _, err := n.spawn("child-abc", 1, nil); err != nil {
+	n := &Norn{genesis: &sporepb.Genesis{}, ownIdentity: "parent-node-123", nodeBinary: script, graph: newFakeGraph(), workDir: dir}
+	if _, err := n.spawn("child-abc"); err != nil {
 		t.Fatalf("spawn() error: %v", err)
 	}
 
@@ -68,7 +68,7 @@ func TestSpawnIntervalFallsBackToDefault(t *testing.T) {
 func TestSpawnRejectsUnsupportedMode(t *testing.T) {
 	n := &Norn{genesis: &sporepb.Genesis{SpawnRules: &sporepb.SpawnRules{SpawnMode: sporepb.SpawnMode_DOCKER}}}
 
-	_, err := n.spawn("candidate", 1, nil)
+	_, err := n.spawn("candidate")
 	if err == nil {
 		t.Fatal("spawn() with SpawnMode_DOCKER returned nil error, want an error (not implemented in v0)")
 	}
@@ -81,9 +81,9 @@ func TestSpawnFailsWhenFreePortFails(t *testing.T) {
 	wantErr := errFreePortForced{}
 	freePort = func() (int, error) { return 0, wantErr }
 
-	n := &Norn{genesis: &sporepb.Genesis{}} // SpawnMode defaults to PROCESS (0)
+	n := &Norn{genesis: &sporepb.Genesis{}, graph: newFakeGraph(), workDir: t.TempDir()} // SpawnMode defaults to PROCESS (0)
 
-	_, err := n.spawn("candidate", 1, nil)
+	_, err := n.spawn("candidate")
 	if err == nil {
 		t.Fatal("spawn() with a failing freePort returned nil error, want an error")
 	}
@@ -98,7 +98,7 @@ func (errFreePortForced) Error() string { return "forced free port failure for t
 func TestProposeAgreeFalseSendsNothing(t *testing.T) {
 	proposals := make(chan spawnproto.SpawnProposal)
 	completions := make(chan spawnproto.SpawnCompleted)
-	n := &Norn{genesis: &sporepb.Genesis{}, proposals: proposals, completions: completions}
+	n := &Norn{genesis: &sporepb.Genesis{}, proposals: proposals, completions: completions, graph: newFakeGraph(), workDir: t.TempDir()}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -161,7 +161,7 @@ func TestProposeSpawnErrorSendsNothing(t *testing.T) {
 func TestProposeSendProposalRespectsCancel(t *testing.T) {
 	proposals := make(chan spawnproto.SpawnProposal) // unbuffered, no reader
 	completions := make(chan spawnproto.SpawnCompleted)
-	n := &Norn{genesis: &sporepb.Genesis{}, proposals: proposals, completions: completions}
+	n := &Norn{genesis: &sporepb.Genesis{}, proposals: proposals, completions: completions, graph: newFakeGraph(), workDir: t.TempDir()}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // already done before propose() even starts
@@ -184,7 +184,7 @@ func TestProposeSendProposalRespectsCancel(t *testing.T) {
 func TestProposeSendCompletionRespectsCancel(t *testing.T) {
 	proposals := make(chan spawnproto.SpawnProposal)
 	completions := make(chan spawnproto.SpawnCompleted) // unbuffered, no reader
-	n := &Norn{genesis: &sporepb.Genesis{}, proposals: proposals, completions: completions, nodeBinary: "true"}
+	n := &Norn{genesis: &sporepb.Genesis{}, proposals: proposals, completions: completions, nodeBinary: "true", graph: newFakeGraph(), workDir: t.TempDir()}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

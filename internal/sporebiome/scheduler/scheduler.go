@@ -1,7 +1,6 @@
 // Package scheduler is the biome's single persistent goroutine. It owns the
 // queue of norns and the machine list, runs the scenario's events on time,
-// and hands out offers at the moments the scenario sets
-// (structure/d2/5.1_sporebiome.md, sections 5, 6 and 8).
+// and hands out offers at the moments the scenario sets.
 //
 // Other goroutines (the gRPC handlers of spawnrpc and the short goroutines
 // that wait for an answer) only post messages to the inbox; they never touch

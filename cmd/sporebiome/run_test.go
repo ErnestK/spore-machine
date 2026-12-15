@@ -151,7 +151,7 @@ func TestMakeRunDir(t *testing.T) {
 		t.Errorf("scenario copy = %q, %v", data, err)
 	}
 
-	// The experiments log is never overwritten.
+	// An existing run directory is never reused, so earlier results survive.
 	marker := filepath.Join(dir, "README.md")
 	if err := os.WriteFile(marker, []byte("keep me"), 0o644); err != nil {
 		t.Fatal(err)

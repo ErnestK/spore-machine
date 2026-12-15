@@ -6,6 +6,30 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versio
 
 ## [Unreleased]
 
+Second part of 0.2.0: an active list and a passive graph instead of SWIM, a link journal for Chronicle, `sporeprint` as an event feed and the jelly render.
+
+### Added
+
+- `internal/activelist`: active list by rule v3 — ping every 5 s with a signed `is_neighbour` answer, 3 misses remove a neighbour, a search loop with `Befriend` and `force`, eviction, `AddChild` on a completed spawn. New RPCs `Ping` (new shape), `Befriend`, `Disconnect`, `PushLeaves`.
+- `internal/passivegraph`: one signed leaf per node in bbolt bucket `graph`, 3-minute heartbeat, removal after 15 minutes without growth with a tombstone, sync by a version map inside `GossipRound` (`graph_versions`, `graph_leaves`, `graph_wanted`).
+- `internal/linkjournal`: journal of link changes and tombstones; each metrics snapshot carries the entries since the previous one (`MetricsSnapshot.link_journal`, field 14).
+- Node keys: norn and primogenitor create the child's UUID and Ed25519 key; the child gets `node.key` and `parent_leaf.pb` as files in its directory (one tar in Docker). A node without `node.key` does not start.
+- Genesis `SpawnRules.active_threshold_percent` (default 60); primogenitor flag `--active-threshold-percent`.
+- `chronicle`: `sporeprint.csv` is now an event feed `time_utc,event,node_id,peer_id,detail` built from all link journals; `gaps.txt` lists missing journal entries. sporebiome takes `gaps.txt` when present.
+- `tools/growth-viz/jelly.js` (from the prototype) renders `sporeprint.csv` as an MP4 (and GIF with `--gif`); `README.md` and sample feeds in `samples/`.
+
+- `metrics.csv` next to `sporeprint.csv` in `chronicle collect` and `chronicle export-sporeprint` (`--metrics-out`): every decrypted metrics snapshot as one row, oldest first, memory in MB. sporebiome takes it out of the Chronicle container with the other files.
+
+### Removed
+
+- SWIM (`internal/membership`, `PingIndirect`, `MemberState`), `known_peers` peer exchange, `members_alive/suspect/dead` in metrics, `metrics.csv` and Prometheus.
+- `SpawnRules.max_children_per_node` and `max_generation_depth` (field numbers 4 and 1 reserved; a free active slot now limits children), node flags `--seed-contacts` and `--generation`, primogenitor flags `--max-children-per-node` and `--max-generation-depth`, scenario fields of the same names.
+- `chronicle render-video`, `tools/growth-viz/render.js` and the old per-node `sporeprint.csv`.
+
+### Fixed
+
+- `memory_rss_bytes` on Linux was Maxrss in kB recorded as bytes (1024 times too small) and a peak; it is now the current VmRSS from `/proc/self/status`, in bytes. macOS still reports the peak Maxrss, in bytes.
+
 ## [0.2.0-alpha.1] - 2026-11-18
 
 First part of 0.2.0: sporebiome, a Docker world built from a YAML scenario, with a one-shot Chronicle collecting run data. The neighbour list and graph are not in it yet.

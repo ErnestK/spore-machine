@@ -152,7 +152,7 @@ func TestTargetsAreDistinctAndDeterministic(t *testing.T) {
 }
 
 // Targets are chosen among ALL machines, also given or stopped ones: the
-// scenario does not follow where nodes live (structure/d2/5.1 section 6).
+// scenario does not follow where nodes live.
 func TestTargetsIncludeGivenAndStoppedMachines(t *testing.T) {
 	l := New(specs(3, "m-1"))
 	l.Get("m-2").Stopped = true

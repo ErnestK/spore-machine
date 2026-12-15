@@ -1,7 +1,7 @@
 // Package spawnrpc is the gRPC server norns connect to. gRPC starts one
 // handler goroutine per norn stream; it only turns network messages into
 // calls on the scheduler and back. It keeps no queue and decides nothing.
-// There is no authentication: the biome is a test tool (structure/d2/5.1_sporebiome.md).
+// There is no authentication: the biome is a test tool.
 package spawnrpc
 
 import (

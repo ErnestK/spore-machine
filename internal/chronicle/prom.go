@@ -9,9 +9,8 @@ import (
 	"sporemachine/internal/sporepb"
 )
 
-// Exporter holds last-value-per-node_id gauges for Grafana/Prometheus
-// scraping. History/retention is not decided anywhere — this only exposes
-// the latest snapshot per node.
+// Exporter holds last-value-per-node_id gauges for Prometheus scraping.
+// Only the latest snapshot per node is exposed; there is no history.
 type Exporter struct {
 	registry *prometheus.Registry
 	gauges   map[string]*prometheus.GaugeVec
@@ -24,7 +23,6 @@ func NewExporter() *Exporter {
 	}
 	for _, name := range []string{
 		"cpu_percent", "memory_rss_bytes", "goroutines",
-		"members_alive", "members_suspect", "members_dead",
 		"commands_stored", "commands_succeeded", "commands_failed",
 		"command_exec_ms_max", "command_exec_ms_min", "command_exec_ms_avg", "command_exec_ms_median",
 		"storage_object_count", "storage_total_bytes", "storage_file_size_max", "storage_file_size_min",
@@ -47,9 +45,6 @@ func (e *Exporter) Observe(s *sporepb.MetricsSnapshot) {
 	set("cpu_percent", s.GetCpuPercent())
 	set("memory_rss_bytes", float64(s.GetMemoryRssBytes()))
 	set("goroutines", float64(s.GetGoroutines()))
-	set("members_alive", float64(s.GetMembersAlive()))
-	set("members_suspect", float64(s.GetMembersSuspect()))
-	set("members_dead", float64(s.GetMembersDead()))
 
 	if c := s.GetCommands(); c != nil {
 		set("commands_stored", float64(c.GetStored()))

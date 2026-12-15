@@ -1,5 +1,5 @@
 // Package machines is the biome's list of machines in memory: name, zone,
-// class and two marks (given to a norn, stopped). It does not know whether a
+// class and marks (given to a norn, reserved by an open offer, stopped). It does not know whether a
 // node lives on a machine. The scheduler is its only user, so it has no locks.
 package machines
 

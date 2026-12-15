@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
 
+	"sporemachine/internal/dockerctl"
 	"sporemachine/internal/spawnproto"
 	"sporemachine/internal/sporepb"
 )
@@ -79,6 +80,7 @@ type installCall struct {
 	binary       []byte
 	args         []string
 	hasDeadline  bool
+	extra        []dockerctl.File
 }
 
 type fakeInstaller struct {
@@ -88,10 +90,10 @@ type fakeInstaller struct {
 	hook  func() // runs inside the install, e.g. to simulate a signal
 }
 
-func (f *fakeInstaller) InstallNode(ctx context.Context, machine, dir string, binary []byte, args []string) error {
+func (f *fakeInstaller) InstallNode(ctx context.Context, machine, dir string, binary []byte, extra []dockerctl.File, args []string) error {
 	_, has := ctx.Deadline()
 	f.mu.Lock()
-	f.calls = append(f.calls, installCall{machine, dir, binary, slices.Clone(args), has})
+	f.calls = append(f.calls, installCall{machine, dir, binary, slices.Clone(args), has, slices.Clone(extra)})
 	err, hook := f.err, f.hook
 	f.mu.Unlock()
 	if hook != nil {
@@ -113,12 +115,11 @@ type spawnControl struct {
 	seenAt    []time.Time
 	agree     bool
 	delay     time.Duration
-	seeds     []string
 	proposals chan spawnproto.SpawnProposal
 }
 
 func newSpawnControl(ctx context.Context, agree bool, delay time.Duration) *spawnControl {
-	sc := &spawnControl{agree: agree, delay: delay, seeds: []string{"self", "peer"}, proposals: make(chan spawnproto.SpawnProposal)}
+	sc := &spawnControl{agree: agree, delay: delay, proposals: make(chan spawnproto.SpawnProposal)}
 	go func() {
 		for {
 			select {
@@ -129,7 +130,7 @@ func newSpawnControl(ctx context.Context, agree bool, delay time.Duration) *spaw
 				sc.mu.Unlock()
 				go func() {
 					time.Sleep(sc.delay)
-					p.Reply <- spawnproto.SpawnDecision{Agree: sc.agree, SeedContacts: sc.seeds}
+					p.Reply <- spawnproto.SpawnDecision{Agree: sc.agree}
 				}()
 			case <-ctx.Done():
 				return
@@ -149,7 +150,7 @@ func (s *spawnControl) candidates() []string {
 var signalsOf = map[*Norn]chan spawnproto.SpawnSignal{}
 
 func testGenesis() *sporepb.Genesis {
-	return &sporepb.Genesis{NetworkId: "net-1", OwnerPublicKey: []byte("owner-public-key"), SpawnRules: &sporepb.SpawnRules{SpawnMode: sporepb.SpawnMode_DOCKER, MaxGenerationDepth: 7}}
+	return &sporepb.Genesis{NetworkId: "net-1", OwnerPublicKey: []byte("owner-public-key"), SpawnRules: &sporepb.SpawnRules{SpawnMode: sporepb.SpawnMode_DOCKER}}
 }
 
 func newBiomeNorn(t *testing.T, ctx context.Context, agree bool, delay time.Duration) (*Norn, *spawnControl, *fakeInstaller, chan spawnproto.SpawnCompleted) {
@@ -162,7 +163,7 @@ func newBiomeNorn(t *testing.T, ctx context.Context, agree bool, delay time.Dura
 	}
 	inst := &fakeInstaller{}
 	n := &Norn{
-		genesis: testGenesis(), ownGeneration: 3, ownIdentity: "parent-id",
+		genesis: testGenesis(), ownIdentity: "parent-id", graph: newFakeGraph(),
 		proposals: sc.proposals, completions: completions,
 		nodeBinary: binary, docker: inst,
 	}
@@ -307,7 +308,7 @@ func TestHandleOfferStaysOutOfQueueIfNodeSaidPauseDuringInstall(t *testing.T) {
 	defer cancel()
 	n, _, inst, _ := newBiomeNorn(t, ctx, true, 0)
 	ses, st, paused := newSession(false)
-	inst.hook = func() { *paused = true } // the node reached N children meanwhile
+	inst.hook = func() { *paused = true } // the node's active list filled up meanwhile
 	if err := n.handleOffer(ctx, ses, offerOf("o-1", "east-1", 5*time.Second), time.Now()); err != nil {
 		t.Fatal(err)
 	}
@@ -378,7 +379,14 @@ func TestInstallOnMachineArguments(t *testing.T) {
 	defer cancel()
 	n, _, inst, _ := newBiomeNorn(t, ctx, true, 0)
 
-	err := n.installOnMachine(ctx, "east-4", "east-4:7000", "child-uuid", 4, []string{"self:7000", "peer:7000"})
+	files, err := n.childFiles("child-uuid", "east-4:7000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := n.graph.(*fakeGraph).birthCount(); got != 1 {
+		t.Fatalf("birth leaves = %d, want 1 (the parent records the child's birth leaf)", got)
+	}
+	err = n.installOnMachine(ctx, "east-4", "east-4:7000", "child-uuid", files)
 	if err != nil {
 		t.Fatalf("installOnMachine() error: %v", err)
 	}
@@ -393,8 +401,7 @@ func TestInstallOnMachineArguments(t *testing.T) {
 		t.Errorf("installed binary = %q, want the norn's own binary", c.binary)
 	}
 	want := map[string]string{
-		"--identity": "child-uuid", "--parent-id": "parent-id", "--generation": "4",
-		"--seed-contacts": "self:7000,peer:7000", "--host": "0.0.0.0", "--port": "7000",
+		"--identity": "child-uuid", "--parent-id": "parent-id", "--host": "0.0.0.0", "--port": "7000",
 		"--advertise-address": "east-4:7000",
 	}
 	got := map[string]string{}
@@ -419,6 +426,24 @@ func TestInstallOnMachineArguments(t *testing.T) {
 	if !proto.Equal(&g, n.genesis) {
 		t.Errorf("child Genesis differs from the parent's: %v vs %v", &g, n.genesis)
 	}
+	// The node binary defines no such flags; passing them would make it exit.
+	if _, ok := got["--seed-contacts"]; ok {
+		t.Error("--seed-contacts is still passed")
+	}
+	if _, ok := got["--generation"]; ok {
+		t.Error("--generation is still passed")
+	}
+	// The key and the parent's leaf go as files in the same tar.
+	names := map[string]int64{}
+	for _, f := range c.extra {
+		names[f.Name] = f.Mode
+	}
+	if names["node.key"] != 0o600 {
+		t.Errorf("node.key mode = %o, want 0600 (files: %v)", names["node.key"], names)
+	}
+	if _, ok := names["parent_leaf.pb"]; !ok {
+		t.Errorf("parent_leaf.pb missing (files: %v)", names)
+	}
 	// Nothing secret travels in the flags: only the owner's PUBLIC key is in Genesis.
 	if all := strings.Join(c.args, " "); strings.Contains(all, "PRIVATE") || strings.Contains(strings.ToLower(all), "private") {
 		t.Errorf("flags mention a private key: %s", all)
@@ -430,11 +455,11 @@ func TestInstallOnMachineErrors(t *testing.T) {
 	defer cancel()
 	n, _, inst, _ := newBiomeNorn(t, ctx, true, 0)
 
-	if err := n.installOnMachine(ctx, "m", "no-port-here", "u", 1, nil); err == nil {
+	if err := n.installOnMachine(ctx, "m", "no-port-here", "u", nil); err == nil {
 		t.Error("a child address without a port was accepted")
 	}
 	n.nodeBinary = filepath.Join(t.TempDir(), "missing")
-	if err := n.installOnMachine(ctx, "m", "m:7000", "u", 1, nil); err == nil {
+	if err := n.installOnMachine(ctx, "m", "m:7000", "u", nil); err == nil {
 		t.Error("a missing node binary was accepted")
 	}
 	if inst.count() != 0 {
@@ -442,7 +467,7 @@ func TestInstallOnMachineErrors(t *testing.T) {
 	}
 	n2, _, inst2, _ := newBiomeNorn(t, ctx, true, 0)
 	inst2.err = errors.New("no such container")
-	if err := n2.installOnMachine(ctx, "m", "m:7000", "u", 1, nil); err == nil {
+	if err := n2.installOnMachine(ctx, "m", "m:7000", "u", nil); err == nil {
 		t.Error("an installer error was swallowed")
 	}
 }
@@ -502,7 +527,7 @@ func TestRunTimerSkipsProposalsWhilePaused(t *testing.T) {
 
 func TestSpawnRefusesDockerModeWithoutAMachine(t *testing.T) {
 	n := &Norn{genesis: testGenesis(), nodeBinary: "/bin/true"}
-	if _, err := n.spawn("c", 1, nil); err == nil {
+	if _, err := n.spawn("c"); err == nil {
 		t.Fatal("spawn() with SpawnMode DOCKER and no machine returned nil error")
 	}
 }

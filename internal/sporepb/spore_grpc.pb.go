@@ -22,7 +22,9 @@ const (
 	NodeService_SubmitData_FullMethodName      = "/spore.NodeService/SubmitData"
 	NodeService_SubmitTerminate_FullMethodName = "/spore.NodeService/SubmitTerminate"
 	NodeService_Ping_FullMethodName            = "/spore.NodeService/Ping"
-	NodeService_PingIndirect_FullMethodName    = "/spore.NodeService/PingIndirect"
+	NodeService_Befriend_FullMethodName        = "/spore.NodeService/Befriend"
+	NodeService_Disconnect_FullMethodName      = "/spore.NodeService/Disconnect"
+	NodeService_PushLeaves_FullMethodName      = "/spore.NodeService/PushLeaves"
 	NodeService_GossipRound_FullMethodName     = "/spore.NodeService/GossipRound"
 	NodeService_MerkleChildren_FullMethodName  = "/spore.NodeService/MerkleChildren"
 	NodeService_MerkleLeaf_FullMethodName      = "/spore.NodeService/MerkleLeaf"
@@ -36,7 +38,9 @@ type NodeServiceClient interface {
 	SubmitData(ctx context.Context, in *SubmitDataRequest, opts ...grpc.CallOption) (*SubmitAck, error)
 	SubmitTerminate(ctx context.Context, in *TerminateRequest, opts ...grpc.CallOption) (*TerminateAck, error)
 	Ping(ctx context.Context, in *PingRequest, opts ...grpc.CallOption) (*PingResponse, error)
-	PingIndirect(ctx context.Context, in *IndirectPingRequest, opts ...grpc.CallOption) (*IndirectPingResponse, error)
+	Befriend(ctx context.Context, in *BefriendRequest, opts ...grpc.CallOption) (*BefriendResponse, error)
+	Disconnect(ctx context.Context, in *DisconnectRequest, opts ...grpc.CallOption) (*DisconnectAck, error)
+	PushLeaves(ctx context.Context, in *PushLeavesRequest, opts ...grpc.CallOption) (*PushLeavesAck, error)
 	GossipRound(ctx context.Context, in *GossipExchange, opts ...grpc.CallOption) (*GossipExchange, error)
 	MerkleChildren(ctx context.Context, in *MerkleChildrenRequest, opts ...grpc.CallOption) (*MerkleChildrenResponse, error)
 	MerkleLeaf(ctx context.Context, in *MerkleLeafRequest, opts ...grpc.CallOption) (*MerkleLeafResponse, error)
@@ -81,10 +85,30 @@ func (c *nodeServiceClient) Ping(ctx context.Context, in *PingRequest, opts ...g
 	return out, nil
 }
 
-func (c *nodeServiceClient) PingIndirect(ctx context.Context, in *IndirectPingRequest, opts ...grpc.CallOption) (*IndirectPingResponse, error) {
+func (c *nodeServiceClient) Befriend(ctx context.Context, in *BefriendRequest, opts ...grpc.CallOption) (*BefriendResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(IndirectPingResponse)
-	err := c.cc.Invoke(ctx, NodeService_PingIndirect_FullMethodName, in, out, cOpts...)
+	out := new(BefriendResponse)
+	err := c.cc.Invoke(ctx, NodeService_Befriend_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *nodeServiceClient) Disconnect(ctx context.Context, in *DisconnectRequest, opts ...grpc.CallOption) (*DisconnectAck, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DisconnectAck)
+	err := c.cc.Invoke(ctx, NodeService_Disconnect_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *nodeServiceClient) PushLeaves(ctx context.Context, in *PushLeavesRequest, opts ...grpc.CallOption) (*PushLeavesAck, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PushLeavesAck)
+	err := c.cc.Invoke(ctx, NodeService_PushLeaves_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +162,9 @@ type NodeServiceServer interface {
 	SubmitData(context.Context, *SubmitDataRequest) (*SubmitAck, error)
 	SubmitTerminate(context.Context, *TerminateRequest) (*TerminateAck, error)
 	Ping(context.Context, *PingRequest) (*PingResponse, error)
-	PingIndirect(context.Context, *IndirectPingRequest) (*IndirectPingResponse, error)
+	Befriend(context.Context, *BefriendRequest) (*BefriendResponse, error)
+	Disconnect(context.Context, *DisconnectRequest) (*DisconnectAck, error)
+	PushLeaves(context.Context, *PushLeavesRequest) (*PushLeavesAck, error)
 	GossipRound(context.Context, *GossipExchange) (*GossipExchange, error)
 	MerkleChildren(context.Context, *MerkleChildrenRequest) (*MerkleChildrenResponse, error)
 	MerkleLeaf(context.Context, *MerkleLeafRequest) (*MerkleLeafResponse, error)
@@ -162,8 +188,14 @@ func (UnimplementedNodeServiceServer) SubmitTerminate(context.Context, *Terminat
 func (UnimplementedNodeServiceServer) Ping(context.Context, *PingRequest) (*PingResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Ping not implemented")
 }
-func (UnimplementedNodeServiceServer) PingIndirect(context.Context, *IndirectPingRequest) (*IndirectPingResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method PingIndirect not implemented")
+func (UnimplementedNodeServiceServer) Befriend(context.Context, *BefriendRequest) (*BefriendResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Befriend not implemented")
+}
+func (UnimplementedNodeServiceServer) Disconnect(context.Context, *DisconnectRequest) (*DisconnectAck, error) {
+	return nil, status.Error(codes.Unimplemented, "method Disconnect not implemented")
+}
+func (UnimplementedNodeServiceServer) PushLeaves(context.Context, *PushLeavesRequest) (*PushLeavesAck, error) {
+	return nil, status.Error(codes.Unimplemented, "method PushLeaves not implemented")
 }
 func (UnimplementedNodeServiceServer) GossipRound(context.Context, *GossipExchange) (*GossipExchange, error) {
 	return nil, status.Error(codes.Unimplemented, "method GossipRound not implemented")
@@ -252,20 +284,56 @@ func _NodeService_Ping_Handler(srv interface{}, ctx context.Context, dec func(in
 	return interceptor(ctx, in, info, handler)
 }
 
-func _NodeService_PingIndirect_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(IndirectPingRequest)
+func _NodeService_Befriend_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BefriendRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(NodeServiceServer).PingIndirect(ctx, in)
+		return srv.(NodeServiceServer).Befriend(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: NodeService_PingIndirect_FullMethodName,
+		FullMethod: NodeService_Befriend_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(NodeServiceServer).PingIndirect(ctx, req.(*IndirectPingRequest))
+		return srv.(NodeServiceServer).Befriend(ctx, req.(*BefriendRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _NodeService_Disconnect_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DisconnectRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NodeServiceServer).Disconnect(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NodeService_Disconnect_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NodeServiceServer).Disconnect(ctx, req.(*DisconnectRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _NodeService_PushLeaves_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PushLeavesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(NodeServiceServer).PushLeaves(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: NodeService_PushLeaves_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(NodeServiceServer).PushLeaves(ctx, req.(*PushLeavesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -362,8 +430,16 @@ var NodeService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _NodeService_Ping_Handler,
 		},
 		{
-			MethodName: "PingIndirect",
-			Handler:    _NodeService_PingIndirect_Handler,
+			MethodName: "Befriend",
+			Handler:    _NodeService_Befriend_Handler,
+		},
+		{
+			MethodName: "Disconnect",
+			Handler:    _NodeService_Disconnect_Handler,
+		},
+		{
+			MethodName: "PushLeaves",
+			Handler:    _NodeService_PushLeaves_Handler,
 		},
 		{
 			MethodName: "GossipRound",

@@ -11,11 +11,11 @@ import (
 	"sporemachine/internal/sporepb"
 )
 
-// Scenario 8 (Integration #8): a node encrypts its metrics snapshot with the
-// Genesis metrics public key and stores it in the metrics tree; whoever
-// holds the matching private key (Primogenitor/Chronicle) can decrypt it
-// back to the original plaintext after fetching it through the real
-// GetObjects RPC (the same path a peer/Chronicle would use).
+// A node encrypts its metrics snapshot with the Genesis metrics public key and
+// stores it in the metrics tree; whoever holds the matching private key
+// (Primogenitor/Chronicle) can decrypt it back to the original plaintext after
+// fetching it through the real GetObjects RPC (the same path a peer/Chronicle
+// would use).
 func TestMetricsSnapshotRoundTripsThroughEncryption(t *testing.T) {
 	owner := newTestOwner(t)
 	genesis, _, metricsPriv := newGenesis(t, owner, "test-net")

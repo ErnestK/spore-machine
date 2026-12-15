@@ -1,6 +1,5 @@
 // Package security_test holds black-box security/adversarial tests that
-// exercise real nodes over real gRPC — see structure/test_plan.md's
-// "Security / adversarial" section for the approved scenario list.
+// exercise real nodes over real gRPC.
 package security_test
 
 import (
@@ -50,20 +49,33 @@ func genesisWith(networkID string, ownerPub ed25519.PublicKey, metricsPub [32]by
 // startNode boots a real node on 127.0.0.1:0 and registers its shutdown;
 // returns the node and the address to dial it at (n.Address(), read back
 // after New() since port 0 picks one dynamically).
-func startNode(t *testing.T, genesis *sporepb.Genesis, identity string, seeds []string) (*node.Node, string) {
+// With a parent the node is born as norn does it: birth leaf at the parent,
+// parent's leaf at the child, each other's active neighbours.
+func startNode(t *testing.T, genesis *sporepb.Genesis, identity string, parent *node.Node) (*node.Node, string) {
 	t.Helper()
-	dbPath := filepath.Join(t.TempDir(), identity+".db")
-	n, err := node.New(node.Config{
-		Genesis:      genesis,
-		Identity:     identity,
-		Generation:   0,
-		SeedContacts: seeds,
-		Host:         "127.0.0.1",
-		Port:         0,
-		DBPath:       dbPath,
-	}, time.Now().UTC().Format(time.RFC3339))
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatalf("generate node key: %v", err)
+	}
+	cfg := node.Config{
+		Genesis:    genesis,
+		Identity:   identity,
+		PrivateKey: priv,
+		Host:       "127.0.0.1",
+		Port:       0,
+		DBPath:     filepath.Join(t.TempDir(), identity+".db"),
+	}
+	if parent != nil {
+		cfg.ParentID = parent.Identity()
+		cfg.ParentLeaf = parent.Graph().OwnLeaf()
+	}
+	n, err := node.New(cfg, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
 		t.Fatalf("node.New: %v", err)
+	}
+	if parent != nil {
+		parent.Graph().AddBirthLeaf(identity, n.Address(), priv.Public().(ed25519.PublicKey))
+		parent.AddChildForTest(identity, n.Address())
 	}
 	go func() { _ = n.Run() }()
 	t.Cleanup(n.Shutdown)
@@ -85,7 +97,7 @@ func dialReady(t *testing.T, addr string) (sporepb.NodeServiceClient, *grpc.Clie
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-		_, err = client.Ping(ctx, &sporepb.PingRequest{FromAddress: "probe"})
+		_, err = client.Ping(ctx, &sporepb.PingRequest{FromNodeId: "probe"})
 		cancel()
 		if err == nil {
 			return client, conn

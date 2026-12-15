@@ -155,20 +155,34 @@ func (c *Client) Disconnect(ctx context.Context, netName, machine string) error 
 	return nil
 }
 
+// File is one regular file to copy into a machine.
+type File struct {
+	Name string
+	Mode int64
+	Data []byte
+}
+
 // CopyFile writes one file with the given mode into dir inside the machine.
 // dir has no leading slash: the archive is unpacked at "/", and the daemon's
 // untar creates the missing parent directories.
 func (c *Client) CopyFile(ctx context.Context, machine, dir, name string, mode int64, data []byte) error {
+	return c.CopyFiles(ctx, machine, dir, []File{{Name: name, Mode: mode, Data: data}})
+}
+
+// CopyFiles writes several files into dir with one tar archive.
+func (c *Client) CopyFiles(ctx context.Context, machine, dir string, files []File) error {
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
 	if err := tw.WriteHeader(&tar.Header{Name: dir + "/", Typeflag: tar.TypeDir, Mode: 0o755}); err != nil {
 		return err
 	}
-	if err := tw.WriteHeader(&tar.Header{Name: dir + "/" + name, Typeflag: tar.TypeReg, Mode: mode, Size: int64(len(data))}); err != nil {
-		return err
-	}
-	if _, err := tw.Write(data); err != nil {
-		return err
+	for _, f := range files {
+		if err := tw.WriteHeader(&tar.Header{Name: dir + "/" + f.Name, Typeflag: tar.TypeReg, Mode: f.Mode, Size: int64(len(f.Data))}); err != nil {
+			return err
+		}
+		if _, err := tw.Write(f.Data); err != nil {
+			return err
+		}
 	}
 	if err := tw.Close(); err != nil {
 		return err
@@ -253,11 +267,13 @@ func (c *Client) ReadFile(ctx context.Context, machine, path string) ([]byte, er
 	}
 }
 
-// InstallNode puts the node binary into dir inside the machine and starts it
-// there, detached, with its output in dir/node.log. dir is a clean directory
-// named after the child's UUID, so nothing of an earlier node can mix in.
-func (c *Client) InstallNode(ctx context.Context, machine, dir string, binary []byte, args []string) error {
-	if err := c.CopyFile(ctx, machine, strings.TrimPrefix(dir, "/"), "node", 0o755, binary); err != nil {
+// InstallNode copies the node binary and extra files (node.key,
+// parent_leaf.pb) into dir with one tar and starts it there, detached, with
+// its output in dir/node.log. dir is a clean directory named after the
+// child's UUID, so nothing of an earlier node can mix in.
+func (c *Client) InstallNode(ctx context.Context, machine, dir string, binary []byte, extra []File, args []string) error {
+	files := append([]File{{Name: "node", Mode: 0o755, Data: binary}}, extra...)
+	if err := c.CopyFiles(ctx, machine, strings.TrimPrefix(dir, "/"), files); err != nil {
 		return err
 	}
 	quoted := make([]string, len(args))

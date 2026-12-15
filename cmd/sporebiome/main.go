@@ -2,7 +2,7 @@
 // containers) of one scenario, starts the first node through Primogenitor,
 // and then lives by the scenario until its duration ends or the owner stops
 // it with a signal. Every run ends with a Chronicle collection whose files go
-// into experiments/. See structure/d2/5.1_sporebiome.md.
+// into a new directory under --results.
 package main
 
 import (
@@ -59,7 +59,7 @@ func main() {
 	nodePort := flag.Int("node-port", 7000, "port every node listens on inside its machine")
 	keep := flag.Bool("keep", false, "on exit keep the containers and networks for inspection instead of removing them")
 	chronicleBinary := flag.String("chronicle-binary", "", "path to the chronicle binary built for the machines' OS and architecture (Linux) (required)")
-	results := flag.String("results", "", "path to the experiments/ directory of the documentation project; the run's data go into a new directory there (required)")
+	results := flag.String("results", "", "directory for run results; the run's data go into a new directory there (required)")
 	flag.Parse()
 
 	if *scenarioPath == "" || *biomeAddress == "" || *primogenitor == "" || *nodeBinary == "" || *chronicleBinary == "" || *results == "" {
@@ -256,9 +256,9 @@ func metricsKeys(path string) (pub, priv string, err error) {
 	return base64.StdEncoding.EncodeToString(pubKey[:]), base64.StdEncoding.EncodeToString(key[:]), nil
 }
 
-// makeRunDir creates experiments/<start UTC>_<scenario>/ and copies the
-// scenario file into it. An existing directory is an error: the experiments
-// log is never overwritten.
+// makeRunDir creates <results>/<start UTC>_<scenario>/ and copies the
+// scenario file into it. An existing directory is an error: earlier results
+// are never overwritten.
 func makeRunDir(results, name, scenarioPath string, start time.Time) (string, error) {
 	dir := filepath.Join(results, start.UTC().Format("2006-01-02T150405Z")+"_"+name)
 	if err := os.Mkdir(dir, 0o755); err != nil {
@@ -350,14 +350,8 @@ func startPrimogenitor(ctx context.Context, sc *scenario.Scenario, list *machine
 		"--biome-address", biomeAddress,
 	}
 	n := sc.Network
-	if n.MaxChildrenPerNode > 0 {
-		args = append(args, "--max-children-per-node", strconv.Itoa(n.MaxChildrenPerNode))
-	}
 	if n.ActiveListSize > 0 {
 		args = append(args, "--active-list-size", strconv.Itoa(n.ActiveListSize))
-	}
-	if n.MaxGenerationDepth > 0 {
-		args = append(args, "--max-generation-depth", strconv.Itoa(n.MaxGenerationDepth))
 	}
 	if n.MetricsInterval.D > 0 {
 		args = append(args, "--metrics-interval-seconds", strconv.Itoa(int(n.MetricsInterval.D/time.Second)))

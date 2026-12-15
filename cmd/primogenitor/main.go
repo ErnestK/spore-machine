@@ -6,20 +6,24 @@ package main
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/base64"
 	"flag"
 	"fmt"
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"time"
 
+	"github.com/google/uuid"
 	"golang.org/x/crypto/curve25519"
 	"google.golang.org/protobuf/proto"
 
 	"sporemachine/internal/cryptoutil"
 	"sporemachine/internal/dockerctl"
+	"sporemachine/internal/nodefiles"
 	"sporemachine/internal/ownersettings"
 	"sporemachine/internal/rpcclient"
 	"sporemachine/internal/sporepb"
@@ -53,14 +57,9 @@ func runStart(args []string) {
 	nodeBinary := fs.String("node-binary", "", "path to the node binary (required)")
 	host := fs.String("host", "127.0.0.1", "host the first node listens on")
 	port := fs.Int("port", 17000, "port the first node listens on (fixed, so the address is known up front)")
-	// Defaults below (depth 5, branching 3 -> 364 nodes max) are picked for
-	// local debugging/testing, not production: they keep a full-depth swarm
-	// comfortably within one machine's RAM/port/process limits. See
-	// paper_point for the math on why 10/5 (the old defaults) was not.
-	maxGenerationDepth := fs.Int("max-generation-depth", 5, "Genesis.SpawnRules.max_generation_depth")
-	spawnIntervalSeconds := fs.Int("spawn-interval-seconds", 600, "Genesis.SpawnRules.spawn_interval_seconds")
-	maxChildrenPerNode := fs.Int("max-children-per-node", 3, "Genesis.SpawnRules.max_children_per_node: N living children per node")
+	spawnIntervalSeconds := fs.Int("spawn-interval-seconds", 600, "Genesis.SpawnRules.spawn_interval_seconds (only without a biome; growth then has no limit, so keep it to short manual checks)")
 	activeListSize := fs.Int("active-list-size", 5, "Genesis.SpawnRules.active_list_size")
+	activeThresholdPercent := fs.Int("active-threshold-percent", 60, "Genesis.SpawnRules.active_threshold_percent: \"at risk\" threshold in % of active_list_size")
 	spawnModeName := fs.String("spawn-mode", "process", "how norn creates nodes: process or docker")
 	machine := fs.String("machine", "", "docker mode: name of the machine (container) to install the first node into")
 	metricsIntervalSeconds := fs.Int("metrics-interval-seconds", 0, "Genesis.metrics_interval_seconds: how often a node packs a metrics snapshot, 0 = 180")
@@ -100,12 +99,11 @@ func runStart(args []string) {
 		OwnerPublicKey:             ownerPriv.Public().(ed25519.PublicKey),
 		MetricsEncryptionPublicKey: metricsPub[:],
 		SpawnRules: &sporepb.SpawnRules{
-			MaxGenerationDepth:   int32(*maxGenerationDepth),
-			SpawnIntervalSeconds: int32(*spawnIntervalSeconds),
-			SpawnMode:            spawnMode,
-			MaxChildrenPerNode:   int32(*maxChildrenPerNode),
-			ActiveListSize:       int32(*activeListSize),
-			BiomeAddress:         *biomeAddress,
+			SpawnIntervalSeconds:   int32(*spawnIntervalSeconds),
+			SpawnMode:              spawnMode,
+			ActiveListSize:         int32(*activeListSize),
+			ActiveThresholdPercent: int32(*activeThresholdPercent),
+			BiomeAddress:           *biomeAddress,
 		},
 		MetricsIntervalSeconds: int32(*metricsIntervalSeconds),
 	}
@@ -115,18 +113,39 @@ func runStart(args []string) {
 	}
 	genesisB64 := base64.StdEncoding.EncodeToString(genesisBytes)
 
+	// The first node's UUID and Ed25519 key pair come from Primogenitor,
+	// since it has no parent norn to make them. The key goes as node.key next to the binary; there is
+	// no parent_leaf.pb: its graph starts with its own leaf.
+	nodeID := uuid.NewString()
+	_, nodePriv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		log.Fatalf("primogenitor: generate node key: %v", err)
+	}
+	files, err := nodefiles.ForChild(nodePriv, nil)
+	if err != nil {
+		log.Fatalf("primogenitor: %v", err)
+	}
+
 	if spawnMode == sporepb.SpawnMode_DOCKER {
-		startInMachine(genesisB64, *machine, *nodeBinary, *port, s, *settingsPath)
+		startInMachine(genesisB64, nodeID, files, *machine, *nodeBinary, *port, s, *settingsPath)
 		return
 	}
 
-	nodeCmd := exec.Command(*nodeBinary,
+	dir := filepath.Join("spore", nodeID)
+	if err := nodefiles.WriteDir(dir, files); err != nil {
+		log.Fatalf("primogenitor: write node files: %v", err)
+	}
+	binary, err := filepath.Abs(*nodeBinary)
+	if err != nil {
+		log.Fatalf("primogenitor: %v", err)
+	}
+	nodeCmd := exec.Command(binary,
 		"--genesis-b64="+genesisB64,
-		"--identity=genesis",
-		"--generation=0",
+		"--identity="+nodeID,
 		"--host="+*host,
 		"--port="+strconv.Itoa(*port),
 	)
+	nodeCmd.Dir = dir
 	nodeCmd.Stdout = os.Stdout
 	nodeCmd.Stderr = os.Stderr
 	if err := nodeCmd.Start(); err != nil {
@@ -143,7 +162,7 @@ func runStart(args []string) {
 // startInMachine installs the first node into the container of the given
 // machine through the Docker Engine. The node listens on all interfaces and
 // advertises machine:port, the name other containers resolve.
-func startInMachine(genesisB64, machine, nodeBinary string, port int, s *ownersettings.Settings, settingsPath string) {
+func startInMachine(genesisB64, nodeID string, files []nodefiles.File, machine, nodeBinary string, port int, s *ownersettings.Settings, settingsPath string) {
 	binary, err := os.ReadFile(nodeBinary)
 	if err != nil {
 		log.Fatalf("primogenitor: read node binary: %v", err)
@@ -157,15 +176,18 @@ func startInMachine(genesisB64, machine, nodeBinary string, port int, s *ownerse
 	address := fmt.Sprintf("%s:%d", machine, port)
 	nodeArgs := []string{
 		"--genesis-b64=" + genesisB64,
-		"--identity=genesis",
-		"--generation=0",
+		"--identity=" + nodeID,
 		"--host=0.0.0.0",
 		"--port=" + strconv.Itoa(port),
 		"--advertise-address=" + address,
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	if err := docker.InstallNode(ctx, machine, "/opt/spore/genesis", binary, nodeArgs); err != nil {
+	extra := make([]dockerctl.File, len(files))
+	for i, f := range files {
+		extra[i] = dockerctl.File{Name: f.Name, Mode: f.Mode, Data: f.Data}
+	}
+	if err := docker.InstallNode(ctx, machine, "/opt/spore/genesis", binary, extra, nodeArgs); err != nil {
 		log.Fatalf("primogenitor: install first node into %s: %v", machine, err)
 	}
 

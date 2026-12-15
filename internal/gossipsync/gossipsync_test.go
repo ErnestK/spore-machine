@@ -10,8 +10,9 @@ import (
 
 	"sporemachine/internal/commandexec"
 	"sporemachine/internal/cryptoutil"
-	"sporemachine/internal/membership"
+	"sporemachine/internal/linkjournal"
 	"sporemachine/internal/merkle"
+	"sporemachine/internal/passivegraph"
 	"sporemachine/internal/sporepb"
 	"sporemachine/internal/storage"
 )
@@ -23,10 +24,20 @@ func newTestSync(t *testing.T, ownerPub ed25519.PublicKey) *GossipSync {
 		t.Fatalf("storage.Open: %v", err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	mem := membership.New("self:1", nil)
+	_, nodePriv, _ := ed25519.GenerateKey(nil)
+	graph, err := passivegraph.New(passivegraph.Config{
+		Store: store, Journal: linkjournal.New(), SelfID: "self", Address: "self:1", PrivateKey: nodePriv,
+	})
+	if err != nil {
+		t.Fatalf("passivegraph.New: %v", err)
+	}
 	exec := commandexec.New()
-	return New(context.Background(), store, mem, exec, ownerPub, "self:1")
+	return New(context.Background(), store, noNeighbours{}, graph, exec, ownerPub)
 }
+
+type noNeighbours struct{}
+
+func (noNeighbours) Neighbours() []passivegraph.Peer { return nil }
 
 func TestIngestTreeData_RejectsHashMismatch(t *testing.T) {
 	ownerPub, ownerPriv, _ := ed25519.GenerateKey(nil)
@@ -108,7 +119,7 @@ func TestIngestTreeMetrics_NoSignatureCheck(t *testing.T) {
 	obj := &sporepb.StoredObject{Content: content, Signature: []byte("not a real signature at all")}
 
 	if !g.ingest(storage.TreeMetrics, id, obj) {
-		t.Fatal("expected metrics object to be accepted on hash match alone, per structure/d2/3.5_node_gossip_sync.md §1 (metrics have no owner signature to check)")
+		t.Fatal("expected metrics object to be accepted on hash match alone (metrics have no owner signature to check)")
 	}
 	if stored, _ := g.store.GetObject(storage.TreeMetrics, id); stored == nil {
 		t.Fatal("expected accepted metrics object to be stored")
@@ -132,22 +143,25 @@ func TestHandleSubmitData_RejectionStillReportsObjectID(t *testing.T) {
 	}
 }
 
-func TestHandleGossipRound_ReflectsOwnStateAndLearnsPeers(t *testing.T) {
+func TestHandleGossipRound_ReflectsOwnStateAndAnswersVersionMap(t *testing.T) {
 	ownerPub, _, _ := ed25519.GenerateKey(nil)
 	g := newTestSync(t, ownerPub)
 
 	req := &sporepb.GossipExchange{
 		DataRootHash:    []byte("bogus, not a real root hash"),
 		MetricsRootHash: []byte("also bogus"),
-		KnownPeers:      []string{"peer:9"},
+		GraphVersions:   map[string]int64{"peer": 3},
 	}
 	resp := g.HandleGossipRound(req)
 
 	if string(resp.GetDataRootHash()) == string(req.GetDataRootHash()) {
 		t.Fatal("response must reflect this node's own computed root, not echo the requester's bogus hash")
 	}
-	if !g.mem.IsAlive("peer:9") {
-		t.Fatal("expected known_peers from the request to be learned into membership")
+	if len(resp.GetGraphLeaves()) != 1 || resp.GetGraphLeaves()[0].GetBody().GetNodeId() != "self" {
+		t.Fatalf("expected the own leaf the requester lacks, got %v", resp.GetGraphLeaves())
+	}
+	if w := resp.GetGraphWanted(); len(w) != 1 || w[0] != "peer" {
+		t.Fatalf("expected to ask for the unknown leaf \"peer\", got %v", w)
 	}
 }
 

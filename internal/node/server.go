@@ -39,12 +39,20 @@ func (s *server) SubmitTerminate(_ context.Context, req *sporepb.TerminateReques
 }
 
 func (s *server) Ping(_ context.Context, req *sporepb.PingRequest) (*sporepb.PingResponse, error) {
-	return s.node().mem.HandlePing(req), nil
+	return s.node().active.HandlePing(req), nil
 }
 
-func (s *server) PingIndirect(ctx context.Context, req *sporepb.IndirectPingRequest) (*sporepb.IndirectPingResponse, error) {
-	acked := s.node().mem.HandleIndirectPing(ctx, req.GetTargetAddress())
-	return &sporepb.IndirectPingResponse{Acked: acked}, nil
+func (s *server) Befriend(ctx context.Context, req *sporepb.BefriendRequest) (*sporepb.BefriendResponse, error) {
+	return s.node().active.HandleBefriend(ctx, req), nil
+}
+
+func (s *server) Disconnect(_ context.Context, req *sporepb.DisconnectRequest) (*sporepb.DisconnectAck, error) {
+	s.node().active.HandleDisconnect(req)
+	return &sporepb.DisconnectAck{}, nil
+}
+
+func (s *server) PushLeaves(_ context.Context, req *sporepb.PushLeavesRequest) (*sporepb.PushLeavesAck, error) {
+	return s.node().gossip.HandlePushLeaves(req), nil
 }
 
 func (s *server) GossipRound(_ context.Context, req *sporepb.GossipExchange) (*sporepb.GossipExchange, error) {

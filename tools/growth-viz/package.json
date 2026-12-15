@@ -2,10 +2,10 @@
   "name": "growth-viz",
   "version": "1.0.0",
   "private": true,
-  "description": "Renders SporeMachine's growth.csv (from `chronicle export-csv`) as an animated top-down tree GIF, using d3-hierarchy for layout and canvas for drawing.",
+  "description": "Renders a SporeMachine run's sporeprint.csv (event feed from Chronicle) as a \"jelly\" graph video (MP4, optional GIF) with canvas and ffmpeg. See README.md.",
   "type": "module",
   "scripts": {
-    "render": "node render.js"
+    "jelly": "node jelly.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.53",

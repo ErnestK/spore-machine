@@ -18,9 +18,10 @@ import (
 	"sporemachine/internal/sporepb"
 )
 
-// genesisFrom starts primogenitor in process mode with a fake node binary
-// that writes its arguments to a file, and decodes the Genesis it was given.
-func genesisFrom(t *testing.T, extra ...string) *sporepb.Genesis {
+// startProcess starts primogenitor in process mode with a fake node binary
+// that writes its arguments to a file; it returns primogenitor's working
+// directory and the node's arguments, one per element.
+func startProcess(t *testing.T, extra ...string) (string, []string) {
 	t.Helper()
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "primogenitor")
@@ -29,7 +30,7 @@ func genesisFrom(t *testing.T, extra ...string) *sporepb.Genesis {
 	}
 	argsFile := filepath.Join(dir, "args")
 	node := filepath.Join(dir, "node")
-	if err := os.WriteFile(node, []byte("#!/bin/sh\nfor a in \"$@\"; do echo \"$a\"; done > "+argsFile+"\n"), 0o755); err != nil {
+	if err := os.WriteFile(node, []byte("#!/bin/sh\nfor a in \"$@\"; do echo \"$a\"; done > "+argsFile+".tmp\nmv "+argsFile+".tmp "+argsFile+"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	_, ownerPriv, _ := ed25519.GenerateKey(rand.Reader)
@@ -44,7 +45,9 @@ func genesisFrom(t *testing.T, extra ...string) *sporepb.Genesis {
 		t.Fatal(err)
 	}
 	args := append([]string{"start", "--settings", settings, "--node-binary", node, "--port", "1"}, extra...)
-	if out, err := exec.Command(bin, args...).CombinedOutput(); err != nil {
+	cmd := exec.Command(bin, args...)
+	cmd.Dir = dir // start writes spore/<uuid>/node.key relative to its working directory
+	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("primogenitor start: %v\n%s", err, out)
 	}
 	var data []byte
@@ -53,7 +56,14 @@ func genesisFrom(t *testing.T, extra ...string) *sporepb.Genesis {
 			break
 		}
 	}
-	for _, line := range strings.Split(string(data), "\n") {
+	return dir, strings.Split(strings.TrimSpace(string(data)), "\n")
+}
+
+// genesisFrom decodes the Genesis primogenitor gave the node.
+func genesisFrom(t *testing.T, extra ...string) *sporepb.Genesis {
+	t.Helper()
+	_, args := startProcess(t, extra...)
+	for _, line := range args {
 		if b64, ok := strings.CutPrefix(line, "--genesis-b64="); ok {
 			raw, err := base64.StdEncoding.DecodeString(b64)
 			if err != nil {
@@ -66,7 +76,7 @@ func genesisFrom(t *testing.T, extra ...string) *sporepb.Genesis {
 			return &g
 		}
 	}
-	t.Fatalf("no --genesis-b64 in node args %q", data)
+	t.Fatalf("no --genesis-b64 in node args %q", args)
 	return nil
 }
 

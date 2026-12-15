@@ -62,10 +62,9 @@ func signedTerminate(t *testing.T, owner testOwner, networkID string) *sporepb.T
 	return &sporepb.TerminateRequest{Signature: cryptoutil.Sign(owner.priv, msg)}
 }
 
-// Scenario 6 (Integration #6): a valid TerminateRequest sent to node X fans
-// out to every known neighbor via direct SubmitTerminate calls (not a random
-// gossip subset), waiting for a TerminateAck from each before X itself
-// shuts down.
+// A valid TerminateRequest sent to node X fans out to every active neighbour
+// via direct SubmitTerminate calls (not a random gossip subset), waiting for a
+// TerminateAck from each before X itself shuts down.
 func TestTerminateFansOutToEveryNeighbor(t *testing.T) {
 	owner := newTestOwner(t)
 	genesis, _, _ := newGenesis(t, owner, "test-net")
@@ -73,7 +72,9 @@ func TestTerminateFansOutToEveryNeighbor(t *testing.T) {
 	peer1Addr, peer1 := startFakePeer(t, 0)
 	peer2Addr, peer2 := startFakePeer(t, 0)
 
-	x := spinNode(t, genesis, "x", []string{peer1Addr, peer2Addr})
+	x := spinNode(t, genesis, "x", nil)
+	x.AddChildForTest("peer1", peer1Addr) // fakes become active neighbours
+	x.AddChildForTest("peer2", peer2Addr)
 
 	client, closeConn := dial(t, x.Address())
 	defer closeConn()
@@ -94,14 +95,14 @@ func TestTerminateFansOutToEveryNeighbor(t *testing.T) {
 	eventually(t, 3*time.Second, func() bool {
 		pingCtx, pingCancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 		defer pingCancel()
-		_, err := client.Ping(pingCtx, &sporepb.PingRequest{FromAddress: "probe"})
+		_, err := client.Ping(pingCtx, &sporepb.PingRequest{FromNodeId: "probe"})
 		return err != nil
 	}, "X should have shut down after the fan-out completed")
 }
 
-// Scenario 7 (Integration #7): a node that already processed one
-// TerminateRequest replies TerminateAck{received:true} again on a repeat
-// delivery, without re-broadcasting to its neighbors a second time.
+// A node that already processed one TerminateRequest replies
+// TerminateAck{received:true} again on a repeat delivery, without
+// re-broadcasting to its neighbors a second time.
 //
 // X's Shutdown only runs after every neighbor has acked (initiateTermination
 // waits on the whole fan-out), so the redelivery must land inside that
@@ -113,7 +114,8 @@ func TestRepeatTerminateDoesNotRebroadcast(t *testing.T) {
 	genesis, _, _ := newGenesis(t, owner, "test-net")
 
 	peerAddr, peer := startFakePeer(t, 800*time.Millisecond)
-	x := spinNode(t, genesis, "x", []string{peerAddr})
+	x := spinNode(t, genesis, "x", nil)
+	x.AddChildForTest("peer", peerAddr)
 
 	client, closeConn := dial(t, x.Address())
 	defer closeConn()

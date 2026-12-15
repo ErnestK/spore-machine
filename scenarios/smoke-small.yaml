@@ -1,15 +1,13 @@
-name: smoke-small              # first run on real Docker: check that every part works
+name: smoke-small              # short run on real Docker: check that every part works
 seed: 42                       # seed for event targets and gaps between births
 duration: 3m                   # the run ends here with the final Chronicle collection
 
 network:                       # network parameters the biome passes to Primogenitor (go into Genesis)
-  max_children_per_node: 5     # N living children per node
   active_list_size: 5          # size of the active list
-  max_generation_depth: 10     # growth safeguard
   metrics_interval: 30s        # how often a node packs its metrics; default 3m
 
 spawning:                      # when nodes are born
-  every: 1s-5s                 # more often than in the big scenario, so 6 machines fill up in about a minute
+  every: 1s-5s                 # more often than in stop-30-percent, so 6 machines fill up in about a minute
   per_opportunity: 1           # how many norns from the queue get an offer per opportunity
   decision_timeout: 10s        # how long a norn has to decide
 

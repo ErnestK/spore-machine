@@ -87,6 +87,7 @@ func (f *fakeDocker) Exec(ctx context.Context, machine, _ string, cmd []string) 
 		f.mu.Lock()
 		f.files[workdir+"/chronicle.db"] = []byte("db")
 		f.files[workdir+"/sporeprint.csv"] = []byte("created_at_utc,node_id,parent_id,died_at_utc\n")
+		f.files[workdir+"/metrics.csv"] = []byte("snapshot_at_utc,node_id\n")
 		f.mu.Unlock()
 		return nil
 	case "hang":
@@ -203,6 +204,9 @@ func TestCollectTriesNextNodeWhenOneDoesNotAnswer(t *testing.T) {
 	calls := d.log()
 	if !slices.Contains(calls, "exec chronicle-00m10s box-2:7000") || !slices.Contains(calls, "exec chronicle-00m10s box-5:7000") {
 		t.Errorf("want box-2 then box-5 asked: %v", calls)
+	}
+	if _, ok := readOut(t, c, "00m10s", "metrics.csv"); !ok {
+		t.Error("metrics.csv not taken out")
 	}
 	if _, ok := readOut(t, c, "00m10s", "sporeprint.csv"); !ok {
 		t.Error("sporeprint.csv not taken out")

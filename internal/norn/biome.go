@@ -59,8 +59,8 @@ func (s *session) applySignal(sig spawnproto.SpawnSignal) error {
 	return nil
 }
 
-// runBiome keeps one long stream to the biome and reconnects when it breaks
-// (structure/d2/4.1_norn_flow.md, mode with a biome). The node, not norn,
+// runBiome keeps one long stream to the biome and reconnects when it breaks.
+// The node, not norn,
 // decides whether to agree; norn only relays the offer and the answer.
 func (n *Norn) runBiome(ctx context.Context, biomeAddr string) {
 	paused := false
@@ -100,7 +100,7 @@ func (n *Norn) biomeSession(ctx context.Context, biomeAddr string, paused *bool)
 
 // run is the session loop; it returns an error when the stream breaks.
 func (n *Norn) run(ctx, sctx context.Context, ses *session) error {
-	// A pause the node already sent (for example at the depth limit) must be
+	// A pause the node already sent (for example a full active list) must be
 	// known before the first Ready, or the norn would stand in the queue for a moment.
 	for drained := false; !drained; {
 		select {
@@ -187,6 +187,13 @@ func (n *Norn) handleOffer(ctx context.Context, ses *session, offer *sporepb.Off
 	if time.Now().After(deadline) {
 		return ses.decline(offer.GetOfferId(), "expired")
 	}
+	// Keys and the birth leaf are made before Confirm, so a key failure can
+	// still be answered with Decline instead of a confirmed install.
+	files, err := n.childFiles(candidateID, offer.GetAddress())
+	if err != nil {
+		log.Printf("norn: %v", err)
+		return ses.decline(offer.GetOfferId(), "child key")
+	}
 	if err := ses.confirm(offer.GetOfferId(), candidateID); err != nil {
 		return err
 	}
@@ -199,7 +206,7 @@ func (n *Norn) handleOffer(ctx context.Context, ses *session, offer *sporepb.Off
 
 	// After Confirm the biome no longer follows the install: a failure is only
 	// logged here, Chronicle sees what became of the node.
-	if err := n.installOnMachine(ctx, offer.GetMachine(), offer.GetAddress(), candidateID, n.ownGeneration+1, decision.SeedContacts); err != nil {
+	if err := n.installOnMachine(ctx, offer.GetMachine(), offer.GetAddress(), candidateID, files); err != nil {
 		log.Printf("norn: install on %s failed for candidate %s: %v", offer.GetMachine(), candidateID, err)
 	} else {
 		n.complete(ctx, candidateID, offer.GetAddress())

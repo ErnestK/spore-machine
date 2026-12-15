@@ -5,6 +5,7 @@ package node
 import (
 	"context"
 	"crypto/ed25519"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -13,11 +14,13 @@ import (
 
 	"google.golang.org/grpc"
 
+	"sporemachine/internal/activelist"
 	"sporemachine/internal/commandexec"
 	"sporemachine/internal/gossipsync"
-	"sporemachine/internal/membership"
+	"sporemachine/internal/linkjournal"
 	"sporemachine/internal/metrics"
 	"sporemachine/internal/norn"
+	"sporemachine/internal/passivegraph"
 	"sporemachine/internal/rpcclient"
 	"sporemachine/internal/spawncontrol"
 	"sporemachine/internal/spawnproto"
@@ -26,26 +29,28 @@ import (
 )
 
 // Config is what a node receives at startup, either from Primogenitor (first
-// node) or from its parent's norn (later generations).
+// node) or from its parent's norn (every other node).
 type Config struct {
-	Genesis      *sporepb.Genesis
-	Identity     string // CandidateID; "genesis" for the first node
-	ParentID     string // empty for a node started directly by Primogenitor
-	Generation   int32
-	SeedContacts []string
-	Host         string
-	Port         int    // 0 = pick a free port
-	Advertise    string // address other nodes use to reach this one; empty = the listen address (in Docker: machine name and port)
-	DBPath       string
+	Genesis    *sporepb.Genesis
+	Identity   string             // UUID given by the parent's norn or by Primogenitor
+	ParentID   string             // empty for a node started directly by Primogenitor
+	PrivateKey ed25519.PrivateKey // from node.key in the working directory
+	ParentLeaf *sporepb.Leaf      // from parent_leaf.pb; nil for the first node
+	Host       string
+	Port       int    // 0 = pick a free port
+	Advertise  string // address other nodes use to reach this one; empty = the listen address (in Docker: machine name and port)
+	DBPath     string
 }
 
 type Node struct {
 	cfg Config
 
-	store  *storage.Store
-	mem    *membership.Membership
-	exec   *commandexec.Executor
-	gossip *gossipsync.GossipSync
+	store   *storage.Store
+	journal *linkjournal.Journal
+	graph   *passivegraph.Graph
+	active  *activelist.List
+	exec    *commandexec.Executor
+	gossip  *gossipsync.GossipSync
 
 	spawnCtl    *spawncontrol.Controller
 	norn        *norn.Norn
@@ -68,7 +73,16 @@ type Node struct {
 	terminateHandled bool
 }
 
+// New wires the parts in dependency order: storage, key, journal,
+// passive graph, active list, gossip, command exec, spawn control, norn,
+// metrics.
 func New(cfg Config, createdAtUTC string) (*Node, error) {
+	if len(cfg.PrivateKey) != ed25519.PrivateKeySize {
+		return nil, errors.New("node: no private key (node.key)")
+	}
+	if cfg.ParentLeaf != nil && cfg.ParentLeaf.GetBody().GetNodeId() != cfg.ParentID {
+		return nil, fmt.Errorf("node: parent leaf is for %q, --parent-id is %q", cfg.ParentLeaf.GetBody().GetNodeId(), cfg.ParentID)
+	}
 	store, err := storage.Open(cfg.DBPath)
 	if err != nil {
 		return nil, fmt.Errorf("node: open storage: %w", err)
@@ -88,26 +102,60 @@ func New(cfg Config, createdAtUTC string) (*Node, error) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 
-	mem := membership.New(selfAddress, cfg.SeedContacts)
+	journal := linkjournal.New()
+	var parent *passivegraph.Peer
+	var links []string
+	if pl := cfg.ParentLeaf; pl != nil {
+		parent = &passivegraph.Peer{ID: pl.GetBody().GetNodeId(), Address: pl.GetBody().GetAddress()}
+		links = []string{parent.ID}
+	}
+	graph, err := passivegraph.New(passivegraph.Config{
+		Store:      store,
+		Journal:    journal,
+		SelfID:     cfg.Identity,
+		Address:    selfAddress,
+		ParentID:   cfg.ParentID,
+		PrivateKey: cfg.PrivateKey,
+		ParentLeaf: cfg.ParentLeaf,
+		Links:      links,
+	})
+	if err != nil {
+		cancel()
+		_ = lis.Close()
+		_ = store.Close()
+		return nil, fmt.Errorf("node: %w", err)
+	}
+	active := activelist.New(activelist.Config{
+		SelfID:           cfg.Identity,
+		SelfAddress:      selfAddress,
+		PrivateKey:       cfg.PrivateKey,
+		Graph:            graph,
+		Journal:          journal,
+		Size:             cfg.Genesis.GetSpawnRules().GetActiveListSize(),
+		ThresholdPercent: cfg.Genesis.GetSpawnRules().GetActiveThresholdPercent(),
+		Parent:           parent,
+	})
 	exec := commandexec.New()
-	gossip := gossipsync.New(ctx, store, mem, exec, ownerPublicKey, selfAddress)
+	gossip := gossipsync.New(ctx, store, active, graph, exec, ownerPublicKey)
 
 	proposals := make(chan spawnproto.SpawnProposal)
 	completions := make(chan spawnproto.SpawnCompleted)
 	// Cap 1: spawn-control keeps only the latest pause/resume if norn is busy.
 	signals := make(chan spawnproto.SpawnSignal, 1)
-	spawnCtl := spawncontrol.New(cfg.Genesis, cfg.Generation, mem, selfAddress)
-	n := norn.New(cfg.Genesis, cfg.Generation, cfg.Identity, proposals, completions, signals)
+	spawnCtl := spawncontrol.New(active)
+	n := norn.New(cfg.Genesis, cfg.Identity, graph, proposals, completions, signals)
 
 	var metricsPublicKey [32]byte
 	copy(metricsPublicKey[:], cfg.Genesis.GetMetricsEncryptionPublicKey())
-	metricsCollector := metrics.New(cfg.Identity, createdAtUTC, cfg.ParentID, store, mem, exec, gossip, metricsPublicKey,
+	metricsCollector := metrics.New(cfg.Identity, createdAtUTC, cfg.ParentID, store, journal, exec, gossip, metricsPublicKey,
 		metrics.IntervalFromGenesis(cfg.Genesis.GetMetricsIntervalSeconds()))
 
 	nd := &Node{
 		cfg:              cfg,
 		store:            store,
-		mem:              mem,
+		journal:          journal,
+		graph:            graph,
+		active:           active,
 		exec:             exec,
 		gossip:           gossip,
 		spawnCtl:         spawnCtl,
@@ -128,12 +176,15 @@ func New(cfg Config, createdAtUTC string) (*Node, error) {
 }
 
 // maxGoroutineRestarts is how many times a crashed persistent goroutine is
-// restarted before the whole node gives up and shuts down (structure/d2/0.1_main_init.md §2.2).
+// restarted before the whole node gives up and shuts down.
 const maxGoroutineRestarts = 3
 
 func (n *Node) Run() error {
 	giveUp := n.Shutdown
-	go runSupervised(n.ctx, "membership", n.mem.Run, giveUp)
+	go runSupervised(n.ctx, "activelist-ping", n.active.RunPing, giveUp)
+	go runSupervised(n.ctx, "activelist-search", n.active.RunSearch, giveUp)
+	go runSupervised(n.ctx, "passivegraph-heartbeat", n.graph.RunHeartbeat, giveUp)
+	go runSupervised(n.ctx, "passivegraph-cleanup", n.graph.RunCleanup, giveUp)
 	go runSupervised(n.ctx, "gossipsync", n.gossip.Run, giveUp)
 	go runSupervised(n.ctx, "spawncontrol", func(ctx context.Context) {
 		n.spawnCtl.Run(ctx, n.proposals, n.completions, n.signals)
@@ -141,7 +192,7 @@ func (n *Node) Run() error {
 	go runSupervised(n.ctx, "norn", n.norn.Run, giveUp)
 	go runSupervised(n.ctx, "metrics", n.metricsCollector.Run, giveUp)
 
-	log.Printf("node: listening on %s (identity=%s generation=%d)", n.selfAddress, n.cfg.Identity, n.cfg.Generation)
+	log.Printf("node: listening on %s (identity=%s)", n.selfAddress, n.cfg.Identity)
 	return n.grpcServer.Serve(n.listener)
 }
 
@@ -195,9 +246,36 @@ func (n *Node) Shutdown() {
 // Config picks one dynamically, so callers must read it back).
 func (n *Node) Address() string { return n.selfAddress }
 
-// KnowsAlive reports whether addr is currently ALIVE in this node's own
-// membership view.
-func (n *Node) KnowsAlive(addr string) bool { return n.mem.IsAlive(addr) }
+// Identity returns the node's UUID.
+func (n *Node) Identity() string { return n.cfg.Identity }
+
+// IsNeighbour reports whether id is in this node's active list.
+func (n *Node) IsNeighbour(id string) bool { return n.active.IsNeighbour(id) }
+
+// Neighbours returns the active list.
+func (n *Node) Neighbours() []passivegraph.Peer { return n.active.Neighbours() }
+
+// Graph exposes the passive graph to tests.
+func (n *Node) Graph() *passivegraph.Graph { return n.graph }
+
+// Journal exposes the link journal to tests.
+func (n *Node) Journal() *linkjournal.Journal { return n.journal }
+
+// TriggerPing pings every neighbour once, now.
+func (n *Node) TriggerPing() { n.active.PingAll(n.ctx) }
+
+// TriggerSearch makes one search step now.
+func (n *Node) TriggerSearch() { n.active.SearchStep(n.ctx) }
+
+// AddChildForTest does what SpawnCompleted does in production.
+func (n *Node) AddChildForTest(id, addr string) { n.active.AddChild(n.ctx, id, addr) }
+
+// SetTimingForTest shortens ping, search, heartbeat and cleanup intervals.
+// Call before Run.
+func (n *Node) SetTimingForTest(ping, search, heartbeat, cleanup time.Duration) {
+	n.active.SetTimingForTest(ping, search)
+	n.graph.SetTimingForTest(heartbeat, cleanup)
+}
 
 // TriggerGossipRound runs one gossip/Merkle round immediately.
 func (n *Node) TriggerGossipRound() { n.gossip.TriggerRound(n.ctx) }
@@ -221,12 +299,15 @@ func (n *Node) TestAllMetricsObjectIDs() [][]byte {
 	return all
 }
 
-// initiateTermination fans the terminate request out to every known peer,
+// initiateTermination fans the terminate request out to every active
+// neighbour (the graph is built from active lists, so the wave reaches
+// everyone connected without sending to nodes that may be gone),
 // waits for acks (bounded so an unresponsive peer can't hang this forever),
 // then shuts down.
 func (n *Node) initiateTermination(req *sporepb.TerminateRequest) {
 	var wg sync.WaitGroup
-	for _, addr := range n.mem.AllAlivePeers() {
+	for _, p := range n.active.Neighbours() {
+		addr := p.Address
 		wg.Add(1)
 		go func(addr string) {
 			defer wg.Done()

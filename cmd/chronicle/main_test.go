@@ -23,8 +23,9 @@ func TestSubcommands(t *testing.T) {
 		args []string
 		want string // in the combined output
 	}{
-		{[]string{"run"}, "usage: chronicle <watch|collect|export-sporeprint|render-video>"},
+		{[]string{"run"}, "usage: chronicle <watch|collect|export-sporeprint>"},
 		{[]string{"export-csv"}, "usage:"},
+		{[]string{"render-video"}, "usage:"},
 		{nil, "usage:"},
 		// Known subcommands get as far as reading their settings.
 		{[]string{"watch", "--settings", missing}, "read " + missing},
@@ -43,7 +44,7 @@ func TestSubcommands(t *testing.T) {
 
 func TestCollectDefaults(t *testing.T) {
 	out, _ := exec.Command(buildChronicle(t), "collect", "-h").CombinedOutput()
-	for _, want := range []string{"sporeprint.csv", "contact-timeout", "2s"} {
+	for _, want := range []string{"sporeprint.csv", "metrics.csv", "contact-timeout", "2s"} {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("collect -h lacks %q:\n%s", want, out)
 		}

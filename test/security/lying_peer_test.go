@@ -65,7 +65,7 @@ func (p *lyingPeer) MerkleLeaf(_ context.Context, _ *sporepb.MerkleLeafRequest) 
 }
 
 // GetObjects hands back content that does not hash to fakeID — the lie the
-// victim's ingest() hash check is supposed to catch.
+// victim's intake hash check is supposed to catch.
 func (p *lyingPeer) GetObjects(_ context.Context, _ *sporepb.GetObjectsRequest) (*sporepb.GetObjectsResponse, error) {
 	return &sporepb.GetObjectsResponse{Objects: []*sporepb.StoredObject{
 		{Type: sporepb.DataType_FILE, Content: p.fakeContent},

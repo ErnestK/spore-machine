@@ -1,7 +1,7 @@
 // Package rpcclient dials another node's NodeService.
 //
-// Uses insecure gRPC transport for v0 — transport encryption is an open
-// question, not yet decided.
+// Uses insecure gRPC transport: transport encryption is not implemented yet
+// (accepted risk; messages that matter are signed).
 package rpcclient
 
 import (

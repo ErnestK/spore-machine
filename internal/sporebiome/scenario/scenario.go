@@ -1,6 +1,6 @@
 // Package scenario reads and checks one sporebiome scenario file (YAML).
 // The parser is strict: an unknown field is an error, and any error stops the
-// launch before anything is created (structure/d2/5.2_scenario.md).
+// launch before anything is created.
 package scenario
 
 import (
@@ -44,10 +44,8 @@ type Scenario struct {
 
 // Network holds the parameters the biome hands to Primogenitor (they go into Genesis).
 type Network struct {
-	MaxChildrenPerNode int      `yaml:"max_children_per_node"`
-	ActiveListSize     int      `yaml:"active_list_size"`
-	MaxGenerationDepth int      `yaml:"max_generation_depth"`
-	MetricsInterval    Duration `yaml:"metrics_interval"` // 0 = the network default (3m, ADR 039)
+	ActiveListSize  int      `yaml:"active_list_size"`
+	MetricsInterval Duration `yaml:"metrics_interval"` // 0 = the network default (3m)
 }
 
 // Spawning sets the rhythm of births in place of norn's own timer.
@@ -200,8 +198,7 @@ func Parse(r io.Reader) (*Scenario, error) {
 	return &s, nil
 }
 
-// Defaults for fields the file may leave out. decision_timeout is TBD in d2;
-// 10s is the example value there.
+// Defaults for fields the file may leave out.
 const (
 	defaultPerOpportunity  = 1
 	defaultDecisionTimeout = 10 * time.Second
@@ -436,8 +433,7 @@ func (s *Scenario) Timeline() []Action {
 	return out
 }
 
-// Limits is the CPU and memory limit of a machine class. The values are TBD in
-// the design; these are the working ones.
+// Limits is the CPU and memory limit of a machine class.
 type Limits struct {
 	CPUs        float64
 	MemoryBytes int64

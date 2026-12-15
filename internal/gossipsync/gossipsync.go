@@ -1,6 +1,8 @@
 // Package gossipsync is the single intake point for new objects and the only
-// distribution mechanism: a periodic round exchanging root hashes and known
-// peers, triggering a Merkle walk on divergence.
+// distribution mechanism: a periodic round with every active neighbour
+// exchanging root hashes and the passive graph's version map, triggering a
+// Merkle walk on divergence. The node that starts the round drives the
+// comparison and any walk; the other side only answers.
 package gossipsync
 
 import (
@@ -14,8 +16,8 @@ import (
 
 	"sporemachine/internal/commandexec"
 	"sporemachine/internal/cryptoutil"
-	"sporemachine/internal/membership"
 	"sporemachine/internal/merkle"
+	"sporemachine/internal/passivegraph"
 	"sporemachine/internal/rpcclient"
 	"sporemachine/internal/sporepb"
 	"sporemachine/internal/storage"
@@ -23,16 +25,20 @@ import (
 
 const (
 	roundInterval = 30 * time.Second
-	roundPeers    = 3
 	rpcTimeout    = 5 * time.Second
 )
 
+// Neighbours gives the round's partners: every active neighbour (activelist).
+type Neighbours interface {
+	Neighbours() []passivegraph.Peer
+}
+
 type GossipSync struct {
 	store          *storage.Store
-	mem            *membership.Membership
+	neighbours     Neighbours
+	graph          *passivegraph.Graph
 	exec           *commandexec.Executor
 	ownerPublicKey ed25519.PublicKey
-	selfAddress    string
 
 	// rootCtx is the node's lifetime context, used for anything that must
 	// outlive a single RPC call (e.g. dispatching a command for execution).
@@ -52,14 +58,14 @@ type GossipSync struct {
 	rounds, objectsSynced, bytesSynced int64
 }
 
-func New(rootCtx context.Context, store *storage.Store, mem *membership.Membership, exec *commandexec.Executor, ownerPublicKey ed25519.PublicKey, selfAddress string) *GossipSync {
+func New(rootCtx context.Context, store *storage.Store, neighbours Neighbours, graph *passivegraph.Graph, exec *commandexec.Executor, ownerPublicKey ed25519.PublicKey) *GossipSync {
 	return &GossipSync{
 		rootCtx:        rootCtx,
 		store:          store,
-		mem:            mem,
+		neighbours:     neighbours,
+		graph:          graph,
 		exec:           exec,
 		ownerPublicKey: ownerPublicKey,
-		selfAddress:    selfAddress,
 		inFlight:       make(map[string]struct{}),
 	}
 }
@@ -88,9 +94,17 @@ func (g *GossipSync) round(ctx context.Context) {
 	g.rounds++
 	g.statsMu.Unlock()
 
-	for _, addr := range g.mem.RandomAlivePeers(roundPeers) {
-		g.exchangeWith(ctx, addr)
+	// One short goroutine per active neighbour; the round ends when every
+	// exchange is done (Merkle walks it starts run on their own).
+	var wg sync.WaitGroup
+	for _, p := range g.neighbours.Neighbours() {
+		wg.Add(1)
+		go func(addr string) {
+			defer wg.Done()
+			g.exchangeWith(ctx, addr)
+		}(p.Address)
 	}
+	wg.Wait()
 }
 
 func (g *GossipSync) exchangeWith(ctx context.Context, addr string) {
@@ -115,14 +129,23 @@ func (g *GossipSync) exchangeWith(ctx context.Context, addr string) {
 	resp, err := client.GossipRound(rpcCtx, &sporepb.GossipExchange{
 		DataRootHash:    dataRoot[:],
 		MetricsRootHash: metricsRoot[:],
-		KnownPeers:      g.knownPeers(),
+		GraphVersions:   g.graph.VersionMap(),
 	})
 	cancel()
 	if err != nil {
 		return
 	}
 
-	g.mem.Learn(resp.GetKnownPeers())
+	for _, leaf := range resp.GetGraphLeaves() {
+		g.graph.Accept(leaf)
+	}
+	if wanted := resp.GetGraphWanted(); len(wanted) > 0 {
+		if leaves := g.graph.LeavesByID(wanted); len(leaves) > 0 {
+			pctx, cancel := context.WithTimeout(ctx, rpcTimeout)
+			_, _ = client.PushLeaves(pctx, &sporepb.PushLeavesRequest{Leaves: leaves})
+			cancel()
+		}
+	}
 
 	if !bytes.Equal(resp.GetDataRootHash(), dataRoot[:]) {
 		g.startSyncTree(ctx, addr, storage.TreeData, dataTree)
@@ -161,10 +184,6 @@ func treeLabel(t storage.Tree) string {
 		return "metrics"
 	}
 	return "data"
-}
-
-func (g *GossipSync) knownPeers() []string {
-	return append(g.mem.AllAlivePeers(), g.selfAddress)
 }
 
 // syncTree walks one level at a time, batching all diverging children into
@@ -267,9 +286,8 @@ func (g *GossipSync) validate(tree storage.Tree, id []byte, obj *sporepb.StoredO
 	return true
 }
 
-// ingest is the single intake point for one object at a time, used by
-// SubmitData: hash and signature are always rechecked here, even for objects
-// received from a peer rather than directly from the owner.
+// ingest stores one object submitted via SubmitData after checking its hash
+// and signature.
 func (g *GossipSync) ingest(tree storage.Tree, id []byte, obj *sporepb.StoredObject) bool {
 	if !g.validate(tree, id, obj) {
 		return false
@@ -280,8 +298,7 @@ func (g *GossipSync) ingest(tree storage.Tree, id []byte, obj *sporepb.StoredObj
 	}
 	// Dispatch for execution only when this object is genuinely new to this
 	// node's storage — a byte-identical resubmission (from the owner, or
-	// redelivered via gossip/Merkle-sync) must not re-execute the command
-	// (SRS 009, resubmission addendum).
+	// redelivered via gossip/Merkle-sync) must not re-execute the command.
 	if isNew && tree == storage.TreeData && obj.GetType() == sporepb.DataType_COMMAND {
 		var cmd sporepb.Command
 		if err := proto.Unmarshal(obj.GetContent(), &cmd); err == nil {
@@ -296,7 +313,7 @@ func (g *GossipSync) ingest(tree storage.Tree, id []byte, obj *sporepb.StoredObj
 // ingestBatch validates each object the same way ingest does, but writes all
 // valid ones in a single storage transaction instead of one per object —
 // meant for a Merkle catch-up batch, where many objects can arrive together
-// (see structure/d3/storage-putobject-per-object-transaction.md).
+// and one bbolt fsync per object would dominate the sync time.
 func (g *GossipSync) ingestBatch(tree storage.Tree, ids [][]byte, objs []*sporepb.StoredObject) (count int64, totalBytes int64) {
 	n := min(len(ids), len(objs))
 	var toStore []storage.ObjectToPut
@@ -334,9 +351,9 @@ func (g *GossipSync) HandleSubmitData(req *sporepb.SubmitDataRequest) *sporepb.S
 }
 
 // HandleGossipRound only answers with our own state; the comparison and any
-// resulting Merkle walk are always driven by the caller (see package doc).
+// resulting Merkle walk are always driven by the caller.
 func (g *GossipSync) HandleGossipRound(req *sporepb.GossipExchange) *sporepb.GossipExchange {
-	g.mem.Learn(req.GetKnownPeers())
+	newer, wanted := g.graph.Diff(req.GetGraphVersions())
 
 	dataTree, err := merkle.Build(g.store.LeafProviderFor(storage.TreeData))
 	if err != nil {
@@ -351,8 +368,17 @@ func (g *GossipSync) HandleGossipRound(req *sporepb.GossipExchange) *sporepb.Gos
 	return &sporepb.GossipExchange{
 		DataRootHash:    dataRoot[:],
 		MetricsRootHash: metricsRoot[:],
-		KnownPeers:      g.knownPeers(),
+		GraphLeaves:     newer,
+		GraphWanted:     wanted,
 	}
+}
+
+// HandlePushLeaves takes the leaves this node asked for in its answer.
+func (g *GossipSync) HandlePushLeaves(req *sporepb.PushLeavesRequest) *sporepb.PushLeavesAck {
+	for _, leaf := range req.GetLeaves() {
+		g.graph.Accept(leaf)
+	}
+	return &sporepb.PushLeavesAck{}
 }
 
 func (g *GossipSync) HandleMerkleChildren(req *sporepb.MerkleChildrenRequest) *sporepb.MerkleChildrenResponse {

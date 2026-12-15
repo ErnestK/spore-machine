@@ -8,7 +8,8 @@ import (
 
 	"sporemachine/internal/commandexec"
 	"sporemachine/internal/gossipsync"
-	"sporemachine/internal/membership"
+	"sporemachine/internal/linkjournal"
+	"sporemachine/internal/passivegraph"
 	"sporemachine/internal/sporepb"
 	"sporemachine/internal/storage"
 )
@@ -19,11 +20,16 @@ func newTestCollector(t *testing.T, dbPath string) (*Collector, *storage.Store, 
 	if err != nil {
 		t.Fatalf("storage.Open: %v", err)
 	}
-	mem := membership.New("self:1", nil)
+	journal := linkjournal.New()
+	_, nodePriv, _ := ed25519.GenerateKey(nil)
+	graph, err := passivegraph.New(passivegraph.Config{Store: store, Journal: journal, SelfID: "node-1", Address: "self:1", PrivateKey: nodePriv})
+	if err != nil {
+		t.Fatalf("passivegraph.New: %v", err)
+	}
 	exec := commandexec.New()
-	gossip := gossipsync.New(context.Background(), store, mem, exec, ed25519.PublicKey(make([]byte, ed25519.PublicKeySize)), "self:1")
+	gossip := gossipsync.New(context.Background(), store, nil, graph, exec, ed25519.PublicKey(make([]byte, ed25519.PublicKeySize)))
 	var metricsPub [32]byte
-	c := New("node-1", "2026-09-22T00:00:00Z", "", store, mem, exec, gossip, metricsPub, 0)
+	c := New("node-1", "2026-09-22T00:00:00Z", "", store, journal, exec, gossip, metricsPub, 0)
 	return c, store, gossip
 }
 

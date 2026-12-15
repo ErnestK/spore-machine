@@ -4,12 +4,13 @@ import (
 	"testing"
 
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 func TestSpawnRulesNewFieldsRoundTrip(t *testing.T) {
 	in := &Genesis{NetworkId: "n", SpawnRules: &SpawnRules{
-		MaxGenerationDepth: 10, SpawnIntervalSeconds: 600, SpawnMode: SpawnMode_DOCKER,
-		MaxChildrenPerNode: 5, ActiveListSize: 6, BiomeAddress: "host.docker.internal:7777",
+		SpawnIntervalSeconds: 600, SpawnMode: SpawnMode_DOCKER,
+		ActiveListSize: 6, ActiveThresholdPercent: 60, BiomeAddress: "host.docker.internal:7777",
 	}}
 	raw, err := proto.Marshal(in)
 	if err != nil {
@@ -24,16 +25,20 @@ func TestSpawnRulesNewFieldsRoundTrip(t *testing.T) {
 	}
 }
 
-// The 15-minute pause is gone: no field with its name, and its number stays reserved.
-func TestSpawnRulesHasNoPauseField(t *testing.T) {
+// Removed spawn fields are gone and their numbers stay reserved, so old
+// encoded Genesis bytes are never misread: batch_pause_seconds (5),
+// max_generation_depth (1) and max_children_per_node (4). Children are now
+// limited by free active-list slots instead.
+func TestSpawnRulesHasNoRemovedFields(t *testing.T) {
 	d := (&SpawnRules{}).ProtoReflect().Descriptor()
-	if d.Fields().ByName("batch_pause_seconds") != nil || d.Fields().ByName("max_children_per_batch") != nil {
-		t.Error("an old spawn field is still in SpawnRules")
+	for _, name := range []string{"batch_pause_seconds", "max_children_per_batch", "max_children_per_node", "max_generation_depth"} {
+		if d.Fields().ByName(protoreflect.Name(name)) != nil {
+			t.Errorf("old spawn field %s is still in SpawnRules", name)
+		}
 	}
-	if f := d.Fields().ByName("max_children_per_node"); f == nil || f.Number() != 4 {
-		t.Errorf("max_children_per_node = %v, want field number 4 (renamed in place)", f)
-	}
-	if !d.ReservedRanges().Has(5) {
-		t.Error("field number 5 (batch_pause_seconds) is not reserved")
+	for _, n := range []protoreflect.FieldNumber{1, 4, 5} {
+		if !d.ReservedRanges().Has(n) {
+			t.Errorf("field number %d is not reserved", n)
+		}
 	}
 }

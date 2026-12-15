@@ -32,7 +32,7 @@ func parse(t *testing.T, s string) *Scenario {
 func TestParseValidScenario(t *testing.T) {
 	sc := parse(t, doc(
 		"duration: 20m\n",
-		"network: {max_children_per_node: 4, active_list_size: 6, max_generation_depth: 9}\n",
+		"network: {active_list_size: 6}\n",
 		"spawning: {every: 1s-20s, per_opportunity: 2, decision_timeout: 7s}\n",
 		okMachines,
 		"events:\n",
@@ -42,7 +42,7 @@ func TestParseValidScenario(t *testing.T) {
 	if sc.Name != "t" || sc.Seed != 1 || sc.Duration.D != 20*time.Minute {
 		t.Errorf("header = %q %d %v", sc.Name, sc.Seed, sc.Duration.D)
 	}
-	if sc.Network != (Network{MaxChildrenPerNode: 4, ActiveListSize: 6, MaxGenerationDepth: 9}) {
+	if sc.Network != (Network{ActiveListSize: 6}) {
 		t.Errorf("Network = %+v", sc.Network)
 	}
 	sp := sc.Spawning
@@ -181,8 +181,7 @@ func TestParseReportsEveryProblemAtOnce(t *testing.T) {
 	}
 }
 
-// Overlaps are the owner's business: the parser does not check them
-// (structure/d2/5.2_scenario.md, decided 2026-11-12).
+// Overlaps are the owner's business: the parser does not check them.
 func TestParseAcceptsOverlappingAndSimultaneousEvents(t *testing.T) {
 	parse(t, doc(okSpawning, okMachines,
 		"events:\n",

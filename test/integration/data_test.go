@@ -11,19 +11,18 @@ import (
 	"sporemachine/internal/sporepb"
 )
 
-// Scenario 1 (structure/test_plan.md Integration #1): a signed Command
-// submitted to node A propagates to B and C over the gossip/Merkle round,
-// and each node independently re-verifies the signature and executes the
-// command in its own goroutine — not just A. Observed via a shared file: the
-// bash command appends one line per node that actually ran it (each run is a
-// real subprocess, so N nodes running it gives N lines).
+// A signed Command submitted to node A propagates to B and C over the
+// gossip/Merkle round, and each node independently re-verifies the signature
+// and executes the command in its own goroutine — not just A. Observed via a
+// shared file: the bash command appends one line per node that actually ran it
+// (each run is a real subprocess, so N nodes running it gives N lines).
 func TestCommandPropagatesAndExecutesOnEveryNode(t *testing.T) {
 	owner := newTestOwner(t)
 	genesis, _, _ := newGenesis(t, owner, "test-net")
 
 	a := spinNode(t, genesis, "a", nil)
-	b := spinNode(t, genesis, "b", []string{a.Address()})
-	c := spinNode(t, genesis, "c", []string{a.Address()})
+	b := spinNode(t, genesis, "b", a)
+	c := spinNode(t, genesis, "c", a)
 
 	logFile := filepath.Join(t.TempDir(), "ran.log")
 	cmd := fmt.Sprintf("echo ran >> '%s'", logFile)
@@ -55,17 +54,17 @@ func TestCommandPropagatesAndExecutesOnEveryNode(t *testing.T) {
 	}
 }
 
-// Scenario 2 (Integration #2): a FILE-type object is stored and gossiped
-// like data, but never handed to command execution — even if its content
-// happens to be a validly-marshaled Command. Verified negatively: the
-// content's bash command (which would leave an observable side effect if
-// ever executed) never runs, even after the object has fully propagated.
+// A FILE-type object is stored and gossiped like data, but never handed to
+// command execution — even if its content happens to be a validly-marshaled
+// Command. Verified negatively: the content's bash command (which would leave
+// an observable side effect if ever executed) never runs, even after the object
+// has fully propagated.
 func TestFileObjectIsNeverExecuted(t *testing.T) {
 	owner := newTestOwner(t)
 	genesis, _, _ := newGenesis(t, owner, "test-net")
 
 	a := spinNode(t, genesis, "a", nil)
-	b := spinNode(t, genesis, "b", []string{a.Address()})
+	b := spinNode(t, genesis, "b", a)
 
 	logFile := filepath.Join(t.TempDir(), "should-not-exist.log")
 	dangerousContent := marshalCommandContent(t, fmt.Sprintf("echo executed >> '%s'", logFile))

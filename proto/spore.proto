@@ -13,12 +13,13 @@ enum SpawnMode {
 
 message SpawnRules {
   reserved 5; // batch_pause_seconds, removed in 0.2.0 (no pause by time any more)
-  int32 max_generation_depth = 1;
+  reserved 1; // max_generation_depth, removed in 0.2.0
+  reserved 4; // max_children_per_node, removed in 0.2.0 (a free active slot limits children now)
   int32 spawn_interval_seconds = 2; // used by norn without a biome only
   SpawnMode spawn_mode = 3;
-  int32 max_children_per_node = 4;  // N living children per node (was max_children_per_batch), 0 = default (5)
-  int32 active_list_size = 6;       // size of the active neighbour list, 0 = default (5)
-  string biome_address = 7;         // host:port of sporebiome's Spawn service, empty = no biome
+  int32 active_list_size = 6;         // size of the active neighbour list, 0 = default (5)
+  string biome_address = 7;           // host:port of sporebiome's Spawn service, empty = no biome
+  int32 active_threshold_percent = 8; // "at risk" threshold in % of active_list_size, rounded up, 0 = default (60)
 }
 
 message Genesis {
@@ -67,43 +68,73 @@ message TerminateAck {
   bool received = 1;
 }
 
-// ===== Membership / SWIM =====
+// ===== Passive graph =====
 
-enum MemberStatus {
-  ALIVE = 0;
-  SUSPECT = 1;
-  DEAD = 2;
+// LeafBody is the signed part of a leaf; serialized deterministically.
+message LeafBody {
+  string node_id = 1;
+  string address = 2;          // where to send Ping and Befriend
+  string parent_id = 3;        // empty for the first node
+  bytes public_key = 4;        // Ed25519, never changes during the node's life
+  int64 version = 5;           // 0 = birth leaf from the parent; grows at the owner
+  repeated string links = 6;   // owner's active list, node_ids sorted ascending
 }
 
-message MemberState {
-  string address = 1;
-  MemberStatus status = 2;
-  int64 incarnation = 3;
+message Leaf {
+  LeafBody body = 1;
+  bytes signature = 2;         // owner's Ed25519 over body bytes; empty for a birth leaf (version 0)
 }
 
+message PushLeavesRequest {
+  repeated Leaf leaves = 1;
+}
+
+message PushLeavesAck {}
+
+// ===== Active list =====
+
+// Not signed: only the answer is, because only the answer changes state
+// (the caller drops a neighbour that says it is not one).
 message PingRequest {
-  string from_address = 1;
-  repeated MemberState piggyback = 2;
+  string from_node_id = 1;
 }
 
 message PingResponse {
-  repeated MemberState piggyback = 2;
+  bool is_neighbour = 1;
+  bytes signature = 2; // responder's Ed25519 over (to_node_id, is_neighbour)
 }
 
-message IndirectPingRequest {
-  string target_address = 1;
+message BefriendRequest {
+  string from_node_id = 1;
+  string from_address = 2;
+  string to_node_id = 3;
+  bool force = 4;
+  Leaf sender_leaf = 5;  // sender's current signed leaf, for a receiver that has none yet
+  bytes signature = 6;   // sender's Ed25519 over fields 1-4
 }
 
-message IndirectPingResponse {
-  bool acked = 1;
+message BefriendResponse {
+  bool accepted = 1;
+  bytes signature = 2;   // responder's Ed25519
 }
 
-// ===== Unified round: root hashes + peer exchange =====
+message DisconnectRequest {
+  string from_node_id = 1;
+  string to_node_id = 2;
+  bytes signature = 3;
+}
+
+message DisconnectAck {}
+
+// ===== Unified round: root hashes + graph version map =====
 
 message GossipExchange {
   bytes data_root_hash = 1;
   bytes metrics_root_hash = 2;
-  repeated string known_peers = 3;
+  reserved 3; // known_peers, removed in 0.2.0
+  map<string, int64> graph_versions = 4; // request: sender's version map
+  repeated Leaf graph_leaves = 5;        // response: leaves newer at the responder
+  repeated string graph_wanted = 6;      // response: node_ids the responder asks for
 }
 
 // ===== Merkle sync: batched per-level walk =====
@@ -192,13 +223,27 @@ message MetricsSnapshot {
   int64 memory_rss_bytes = 6;
   int64 goroutines = 7;
 
-  int64 members_alive = 8;
-  int64 members_suspect = 9;
-  int64 members_dead = 10;
+  reserved 8, 9, 10; // members_alive/suspect/dead, removed with SWIM in 0.2.0
 
   CommandStats commands = 11;
   StorageStats storage = 12;
   MerkleSyncStats merkle_sync = 13;
+  repeated LinkJournalEntry link_journal = 14; // entries since the previous snapshot (delta)
+}
+
+enum LinkEvent {
+  LINK_ADD = 0;
+  LINK_REMOVE = 1;
+  TOMBSTONE = 2;
+  TOMBSTONE_REMOVED = 3;
+}
+
+message LinkJournalEntry {
+  int64 seq = 1;           // per-node sequence, never reused
+  string time_utc = 2;     // node's clock, RFC 3339
+  LinkEvent event = 3;
+  string peer_node_id = 4;
+  string detail = 5;       // reason, e.g. born_from, ping_timeout, evicted
 }
 
 // ===== Node service =====
@@ -208,7 +253,9 @@ service NodeService {
   rpc SubmitTerminate(TerminateRequest) returns (TerminateAck);
 
   rpc Ping(PingRequest) returns (PingResponse);
-  rpc PingIndirect(IndirectPingRequest) returns (IndirectPingResponse);
+  rpc Befriend(BefriendRequest) returns (BefriendResponse);
+  rpc Disconnect(DisconnectRequest) returns (DisconnectAck);
+  rpc PushLeaves(PushLeavesRequest) returns (PushLeavesAck);
 
   rpc GossipRound(GossipExchange) returns (GossipExchange);
 
@@ -217,7 +264,7 @@ service NodeService {
   rpc GetObjects(GetObjectsRequest) returns (GetObjectsResponse);
 }
 
-// ===== sporebiome: queue of norns (0.2.0) =====
+// ===== sporebiome: queue of norns =====
 //
 // A norn opens one long stream to the biome and stands in a FIFO queue. The
 // biome offers a machine; the norn asks its node and answers.
@@ -229,7 +276,7 @@ service Spawn {
 message NornMessage {
   oneof body {
     Ready ready = 1;     // stand at the end of the queue
-    Pause pause = 2;     // leave the queue while the node has N living children
+    Pause pause = 2;     // leave the queue while the node has no free active slot
     Confirm confirm = 3; // the node agreed, installation starts
     Decline decline = 4; // the node refused or there is a problem
   }
@@ -243,7 +290,7 @@ message Pause {}
 
 message Confirm {
   string offer_id = 1;
-  string node_uuid = 2; // UUID of the child (ADR 035)
+  string node_uuid = 2; // UUID of the child
 }
 
 message Decline {

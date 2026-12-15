@@ -7,10 +7,9 @@ import (
 	"time"
 )
 
-// Scenario 9 (Integration #9, SRS 009 addendum): a byte-identical resubmission
-// of a command already executed once is not re-executed — object_id dedup at
-// the storage layer means the second SubmitData is treated as "not new" and
-// never reaches command execution again.
+// A byte-identical resubmission of a command already executed once is not
+// re-executed — object_id dedup at the storage layer means the second
+// SubmitData is treated as "not new" and never reaches command execution again.
 func TestIdenticalCommandResubmissionDoesNotReexecute(t *testing.T) {
 	owner := newTestOwner(t)
 	genesis, _, _ := newGenesis(t, owner, "test-net")

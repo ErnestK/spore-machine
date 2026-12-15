@@ -15,14 +15,13 @@ import (
 	"testing"
 	"time"
 
-	"sporemachine/internal/membership"
+	"sporemachine/internal/dockerctl"
 	"sporemachine/internal/spawncontrol"
 	"sporemachine/internal/spawnproto"
 	"sporemachine/internal/sporebiome/machines"
 	"sporemachine/internal/sporebiome/scenario"
 	"sporemachine/internal/sporebiome/scheduler"
 	"sporemachine/internal/sporebiome/spawnrpc"
-	"sporemachine/internal/sporepb"
 )
 
 type noDocker struct{}
@@ -116,7 +115,7 @@ type taggedInstaller struct {
 	fails func() bool // when set and true, the install fails
 }
 
-func (ti *taggedInstaller) InstallNode(_ context.Context, machine, _ string, _ []byte, _ []string) error {
+func (ti *taggedInstaller) InstallNode(_ context.Context, machine, _ string, _ []byte, _ []dockerctl.File, _ []string) error {
 	if ti.fails != nil && ti.fails() {
 		return fmt.Errorf("install failed on %s", machine)
 	}
@@ -317,12 +316,37 @@ func TestNornReconnectsWhenTheBiomeComesUpLater(t *testing.T) {
 	waitFor(t, 8*time.Second, "an install after the biome came up", func() bool { return len(rec.all()) >= 1 })
 }
 
-// wireRealControl connects a norn to a real spawncontrol with a real membership.
-func wireRealControl(ctx context.Context, n *Norn, mem *membership.Membership, genesis *sporepb.Genesis, generation int32) (proposalCount func() int) {
+// slots stands in for activelist: a fixed number of active slots, each child
+// takes one, a "death" (ping removing a neighbour) frees one.
+type slots struct {
+	mu         sync.Mutex
+	size, used int
+}
+
+func (s *slots) HasFreeSlot() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.used < s.size
+}
+
+func (s *slots) AddChild(context.Context, string, string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.used++
+}
+
+func (s *slots) free() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.used--
+}
+
+// wireRealControl connects a norn to a real spawncontrol over the given slots.
+func wireRealControl(ctx context.Context, n *Norn, sl spawncontrol.Slots) (proposalCount func() int) {
 	proposals := make(chan spawnproto.SpawnProposal)
 	completions := make(chan spawnproto.SpawnCompleted)
 	signals := make(chan spawnproto.SpawnSignal, 1)
-	ctl := spawncontrol.New(genesis, generation, mem, "self")
+	ctl := spawncontrol.New(sl)
 	go ctl.Run(ctx, proposals, completions, signals)
 
 	counted := make(chan spawnproto.SpawnProposal)
@@ -349,9 +373,9 @@ func wireRealControl(ctx context.Context, n *Norn, mem *membership.Membership, g
 	return func() int { mu.Lock(); defer mu.Unlock(); return count }
 }
 
-// Real spawncontrol and real membership: the node keeps N living children,
-// pauses at N, and tops up when one of them dies.
-func TestBiomeTopUpToNWithRealSpawnControl(t *testing.T) {
+// Real spawncontrol: the node is born into while it has a free active slot,
+// pauses when the list is full, and resumes when a slot frees.
+func TestBiomeFillsFreeSlotsWithRealSpawnControl(t *testing.T) {
 	if testing.Short() {
 		t.Skip("waits for the spawn-control ticker (5s)")
 	}
@@ -360,67 +384,60 @@ func TestBiomeTopUpToNWithRealSpawnControl(t *testing.T) {
 	b := startBiome(t, biomeYAML(4, "20ms-20ms", "5s"))
 	rec := &recorder{}
 	genesis := testGenesis()
-	genesis.SpawnRules.MaxChildrenPerNode = 2
 	genesis.SpawnRules.BiomeAddress = b.addr
-	mem := membership.New("self", nil)
+	sl := &slots{size: 2}
 
-	n, _, _, completions := newBiomeNorn(t, ctx, true, 0)
+	n, _, _, _ := newBiomeNorn(t, ctx, true, 0)
 	n.genesis = genesis
 	n.docker = &taggedInstaller{tag: "A", rec: rec}
-	wireRealControl(ctx, n, mem, genesis, 0)
-	_ = completions
+	wireRealControl(ctx, n, sl)
 	go n.Run(ctx)
 
 	waitFor(t, 5*time.Second, "two installs", func() bool { return len(rec.all()) >= 2 })
 	time.Sleep(500 * time.Millisecond)
 	if got := len(rec.all()); got != 2 {
-		t.Fatalf("installs = %d (%v), want exactly N=2 while both children live", got, rec.all())
+		t.Fatalf("installs = %d (%v), want exactly 2 while the list is full", got, rec.all())
 	}
 
-	// One child dies: a single death frees a slot and the node tops up.
-	dead := rec.machines()[0] + ":7000"
-	mem.HandlePing(&sporepb.PingRequest{FromAddress: "x", Piggyback: []*sporepb.MemberState{{Address: dead, Status: sporepb.MemberStatus_DEAD, Incarnation: 1}}})
+	// A neighbour is removed by ping: one slot frees and the node is born into again.
+	sl.free()
 	waitFor(t, 10*time.Second, "a replacement install", func() bool { return len(rec.all()) >= 3 })
 	time.Sleep(500 * time.Millisecond)
 	if got := len(rec.all()); got != 3 {
-		t.Errorf("installs = %d, want exactly 3 (back to N=2 living)", got)
+		t.Errorf("installs = %d, want exactly 3", got)
 	}
 }
 
-// A node at the generation limit never agrees: it must not stand in the queue
-// and eat opportunities, so no proposal ever reaches it.
-func TestBiomeNodeAtDepthLimitNeverGetsOffers(t *testing.T) {
+// A node with a full active list never agrees: it must not stand in the
+// queue and eat opportunities, so no proposal ever reaches it.
+func TestBiomeNodeWithFullListNeverGetsOffers(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	b := startBiome(t, biomeYAML(1, "30ms-30ms", "5s"))
 	rec := &recorder{}
 
-	deepGenesis := testGenesis()
-	deepGenesis.SpawnRules.MaxGenerationDepth = 2
-	deepGenesis.SpawnRules.BiomeAddress = b.addr
-	deep, _, _, _ := newBiomeNorn(t, ctx, true, 0)
-	deep.genesis = deepGenesis
-	deep.docker = &taggedInstaller{tag: "deep", rec: rec}
-	deep.hostname = "machine-deep"
-	deepProposals := wireRealControl(ctx, deep, membership.New("self", nil), deepGenesis, 2)
-	go deep.Run(ctx)
+	genesis := testGenesis()
+	genesis.SpawnRules.BiomeAddress = b.addr
+	full, _, _, _ := newBiomeNorn(t, ctx, true, 0)
+	full.genesis = genesis
+	full.docker = &taggedInstaller{tag: "full", rec: rec}
+	full.hostname = "machine-full"
+	fullProposals := wireRealControl(ctx, full, &slots{size: 5, used: 5})
+	go full.Run(ctx)
 
 	time.Sleep(150 * time.Millisecond)
-	okGenesis := testGenesis()
-	okGenesis.SpawnRules.MaxGenerationDepth = 9
-	okGenesis.SpawnRules.BiomeAddress = b.addr
 	ok, _, _, _ := newBiomeNorn(t, ctx, true, 0)
-	ok.genesis = okGenesis
+	ok.genesis = genesis
 	ok.docker = &taggedInstaller{tag: "ok", rec: rec}
 	ok.hostname = "machine-ok"
-	wireRealControl(ctx, ok, membership.New("self", nil), okGenesis, 0)
+	wireRealControl(ctx, ok, &slots{size: 5})
 	go ok.Run(ctx)
 
-	waitFor(t, 5*time.Second, "the install by the normal node", func() bool { return len(rec.all()) >= 1 })
+	waitFor(t, 5*time.Second, "the install by the node with a free slot", func() bool { return len(rec.all()) >= 1 })
 	if got := rec.all(); len(got) != 1 || !strings.HasPrefix(got[0], "ok ") {
-		t.Errorf("installs = %v, want one, by the node below the limit", got)
+		t.Errorf("installs = %v, want one, by the node with a free slot", got)
 	}
-	if n := deepProposals(); n != 0 {
-		t.Errorf("the node at the depth limit got %d proposals, want 0", n)
+	if n := fullProposals(); n != 0 {
+		t.Errorf("the node with a full list got %d proposals, want 0", n)
 	}
 }

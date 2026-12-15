@@ -1,6 +1,6 @@
-// Package procstats collects lightweight process resource metrics via
-// syscall.Getrusage. Field units (Maxrss, Utime/Stime) are platform-specific;
-// this was written and tested on Darwin, not verified on Linux.
+// Package procstats collects lightweight process resource metrics: CPU time
+// via syscall.Getrusage, memory per platform (rss_linux.go, rss_other.go).
+// rssBytes is always in bytes.
 package procstats
 
 import (
@@ -44,12 +44,4 @@ func cpuTime() time.Duration {
 	utime := time.Duration(ru.Utime.Sec)*time.Second + time.Duration(ru.Utime.Usec)*time.Microsecond
 	stime := time.Duration(ru.Stime.Sec)*time.Second + time.Duration(ru.Stime.Usec)*time.Microsecond
 	return utime + stime
-}
-
-func rss() int64 {
-	var ru syscall.Rusage
-	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &ru); err != nil {
-		return 0
-	}
-	return int64(ru.Maxrss)
 }

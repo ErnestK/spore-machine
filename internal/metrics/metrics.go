@@ -11,13 +11,13 @@ import (
 	"sporemachine/internal/commandexec"
 	"sporemachine/internal/cryptoutil"
 	"sporemachine/internal/gossipsync"
-	"sporemachine/internal/membership"
+	"sporemachine/internal/linkjournal"
 	"sporemachine/internal/procstats"
 	"sporemachine/internal/sporepb"
 	"sporemachine/internal/storage"
 )
 
-// DefaultInterval is used when Genesis leaves metrics_interval_seconds at 0 (ADR 039).
+// DefaultInterval is used when Genesis leaves metrics_interval_seconds at 0.
 const DefaultInterval = 3 * time.Minute
 
 // IntervalFromGenesis turns Genesis.metrics_interval_seconds into a duration.
@@ -33,10 +33,10 @@ type Collector struct {
 	createdAtUTC string
 	parentID     string
 
-	store  *storage.Store
-	mem    *membership.Membership
-	exec   *commandexec.Executor
-	gossip *gossipsync.GossipSync
+	store   *storage.Store
+	journal *linkjournal.Journal
+	exec    *commandexec.Executor
+	gossip  *gossipsync.GossipSync
 
 	metricsPublicKey [32]byte
 	sampler          *procstats.Sampler
@@ -46,7 +46,7 @@ type Collector struct {
 func New(
 	nodeID, createdAtUTC, parentID string,
 	store *storage.Store,
-	mem *membership.Membership,
+	journal *linkjournal.Journal,
 	exec *commandexec.Executor,
 	gossip *gossipsync.GossipSync,
 	metricsPublicKey [32]byte,
@@ -60,7 +60,7 @@ func New(
 		createdAtUTC:     createdAtUTC,
 		parentID:         parentID,
 		store:            store,
-		mem:              mem,
+		journal:          journal,
 		exec:             exec,
 		gossip:           gossip,
 		metricsPublicKey: metricsPublicKey,
@@ -93,7 +93,9 @@ func (c *Collector) Run(ctx context.Context) {
 // change like any other object.
 func (c *Collector) cycle() {
 	cpuPercent, rssBytes := c.sampler.Sample()
-	counts := c.mem.Counts()
+	// Journal entries not yet in any snapshot (a delta); dropped from memory
+	// only after the snapshot is saved, so a failed save loses nothing.
+	journal := c.journal.Pending()
 	cmdStats := c.exec.Stats()
 	storeStats, err := c.store.Stats()
 	if err != nil {
@@ -113,9 +115,7 @@ func (c *Collector) cycle() {
 		CpuPercent:     cpuPercent,
 		MemoryRssBytes: rssBytes,
 		Goroutines:     int64(runtime.NumGoroutine()),
-		MembersAlive:   counts.Alive,
-		MembersSuspect: counts.Suspect,
-		MembersDead:    counts.Dead,
+		LinkJournal:    journal,
 		Commands: &sporepb.CommandStats{
 			Stored:       cmdStats.Stored,
 			Succeeded:    cmdStats.Succeeded,
@@ -148,5 +148,10 @@ func (c *Collector) cycle() {
 	}
 	id := cryptoutil.ObjectID(ciphertext)
 	obj := &sporepb.StoredObject{Content: ciphertext}
-	_, _ = c.store.PutObject(storage.TreeMetrics, id, obj)
+	if _, err := c.store.PutObject(storage.TreeMetrics, id, obj); err != nil {
+		return // entries stay and go into the next snapshot
+	}
+	if len(journal) > 0 {
+		c.journal.MarkExported(journal[len(journal)-1].GetSeq())
+	}
 }

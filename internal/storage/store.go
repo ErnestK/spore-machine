@@ -1,6 +1,6 @@
-// Package storage is the node's local storage layer: bbolt, two top-level
-// buckets ("data", "metrics"), key = raw object_id, value = serialized
-// StoredObject.
+// Package storage is the node's local storage layer on bbolt. The object
+// buckets "data" and "metrics" map raw object_id -> serialized StoredObject;
+// "meta" holds aggregate counters and "graph" holds passive-graph leaves.
 package storage
 
 import (
@@ -18,6 +18,7 @@ var (
 	bucketData    = []byte("data")
 	bucketMetrics = []byte("metrics")
 	bucketMeta    = []byte("meta")
+	bucketGraph   = []byte("graph") // passive graph: node_id -> serialized Leaf
 
 	keyObjectCount = []byte("n")
 	keyTotalBytes  = []byte("b")
@@ -49,7 +50,7 @@ func Open(path string) (*Store, error) {
 		return nil, fmt.Errorf("storage: open %s: %w", path, err)
 	}
 	err = db.Update(func(tx *bbolt.Tx) error {
-		for _, b := range [][]byte{bucketData, bucketMetrics, bucketMeta} {
+		for _, b := range [][]byte{bucketData, bucketMetrics, bucketMeta, bucketGraph} {
 			if _, err := tx.CreateBucketIfNotExists(b); err != nil {
 				return err
 			}
@@ -288,4 +289,31 @@ func compareBytes(a, b []byte) int {
 		}
 	}
 	return len(a) - len(b)
+}
+
+// PutLeaf writes one serialized leaf of the passive graph. The graph is not
+// part of any Merkle tree.
+func (s *Store) PutLeaf(nodeID string, leaf []byte) error {
+	return s.db.Update(func(tx *bbolt.Tx) error {
+		return tx.Bucket(bucketGraph).Put([]byte(nodeID), leaf)
+	})
+}
+
+// DeleteLeaf removes a leaf; a missing key is not an error.
+func (s *Store) DeleteLeaf(nodeID string) error {
+	return s.db.Update(func(tx *bbolt.Tx) error {
+		return tx.Bucket(bucketGraph).Delete([]byte(nodeID))
+	})
+}
+
+// Leaves returns every stored leaf, node_id -> serialized Leaf.
+func (s *Store) Leaves() (map[string][]byte, error) {
+	out := make(map[string][]byte)
+	err := s.db.View(func(tx *bbolt.Tx) error {
+		return tx.Bucket(bucketGraph).ForEach(func(k, v []byte) error {
+			out[string(k)] = append([]byte(nil), v...)
+			return nil
+		})
+	})
+	return out, err
 }

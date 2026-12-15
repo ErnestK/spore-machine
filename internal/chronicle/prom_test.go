@@ -49,3 +49,13 @@ func TestObserve_FullSnapshot_SetsNestedGauges(t *testing.T) {
 		t.Errorf("merkle_sync_rounds: got %d series, want 0 (MerkleSync left nil)", n)
 	}
 }
+
+func TestNewExporter_NoSWIMMemberGauges(t *testing.T) {
+	// MetricsSnapshot carries no membership counts, so no members_* gauges.
+	e := NewExporter()
+	for _, name := range []string{"members_alive", "members_suspect", "members_dead"} {
+		if _, ok := e.gauges[name]; ok {
+			t.Errorf("gauge %s still registered", name)
+		}
+	}
+}

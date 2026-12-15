@@ -1,6 +1,8 @@
-// Command node runs a single node. Genesis/identity/generation/seed_contacts
-// always arrive via flags, since they cross an OS process boundary (from
-// Primogenitor or from a parent's norn).
+// Command node runs a single node. Genesis, identity and parent id arrive via
+// flags (from Primogenitor or from a parent's norn); the private key and the
+// parent's leaf arrive as files in the working directory, node.key and
+// parent_leaf.pb, so the private key never appears in a process list.
+// Without node.key the node does not start.
 package main
 
 import (
@@ -9,22 +11,20 @@ import (
 	"log"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
 	"google.golang.org/protobuf/proto"
 
 	"sporemachine/internal/node"
+	"sporemachine/internal/nodefiles"
 	"sporemachine/internal/sporepb"
 )
 
 func main() {
 	genesisB64 := flag.String("genesis-b64", "", "base64-encoded serialized Genesis (required)")
-	identity := flag.String("identity", "genesis", "node identity (CandidateID); \"genesis\" for the first node")
+	identity := flag.String("identity", "", "node UUID from the parent's norn or Primogenitor (required)")
 	parentID := flag.String("parent-id", "", "parent's identity; empty for a node started directly by Primogenitor")
-	generation := flag.Int("generation", 0, "generation number from Primogenitor")
-	seedContacts := flag.String("seed-contacts", "", "comma-separated seed addresses")
 	host := flag.String("host", "127.0.0.1", "gRPC listen host")
 	port := flag.Int("port", 0, "port; 0 picks a free one")
 	advertise := flag.String("advertise-address", "", "address other nodes use to reach this node (machine name and port in Docker); empty = the listen address")
@@ -43,9 +43,16 @@ func main() {
 		log.Fatalf("node: unmarshal Genesis: %v", err)
 	}
 
-	var seeds []string
-	if *seedContacts != "" {
-		seeds = strings.Split(*seedContacts, ",")
+	if *identity == "" {
+		log.Fatal("node: --identity is required")
+	}
+	privateKey, err := nodefiles.ReadKey(".")
+	if err != nil {
+		log.Fatalf("node: %v", err)
+	}
+	parentLeaf, err := nodefiles.ReadParentLeaf(".")
+	if err != nil {
+		log.Fatalf("node: %v", err)
 	}
 
 	path := *dbPath
@@ -54,15 +61,15 @@ func main() {
 	}
 
 	cfg := node.Config{
-		Genesis:      genesis,
-		Identity:     *identity,
-		ParentID:     *parentID,
-		Generation:   int32(*generation),
-		SeedContacts: seeds,
-		Host:         *host,
-		Port:         *port,
-		Advertise:    *advertise,
-		DBPath:       path,
+		Genesis:    genesis,
+		Identity:   *identity,
+		ParentID:   *parentID,
+		PrivateKey: privateKey,
+		ParentLeaf: parentLeaf,
+		Host:       *host,
+		Port:       *port,
+		Advertise:  *advertise,
+		DBPath:     path,
 	}
 
 	n, err := node.New(cfg, time.Now().UTC().Format(time.RFC3339))

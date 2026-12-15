@@ -113,55 +113,6 @@ func (DataType) EnumDescriptor() ([]byte, []int) {
 	return file_spore_proto_rawDescGZIP(), []int{1}
 }
 
-type MemberStatus int32
-
-const (
-	MemberStatus_ALIVE   MemberStatus = 0
-	MemberStatus_SUSPECT MemberStatus = 1
-	MemberStatus_DEAD    MemberStatus = 2
-)
-
-// Enum value maps for MemberStatus.
-var (
-	MemberStatus_name = map[int32]string{
-		0: "ALIVE",
-		1: "SUSPECT",
-		2: "DEAD",
-	}
-	MemberStatus_value = map[string]int32{
-		"ALIVE":   0,
-		"SUSPECT": 1,
-		"DEAD":    2,
-	}
-)
-
-func (x MemberStatus) Enum() *MemberStatus {
-	p := new(MemberStatus)
-	*p = x
-	return p
-}
-
-func (x MemberStatus) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (MemberStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_spore_proto_enumTypes[2].Descriptor()
-}
-
-func (MemberStatus) Type() protoreflect.EnumType {
-	return &file_spore_proto_enumTypes[2]
-}
-
-func (x MemberStatus) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use MemberStatus.Descriptor instead.
-func (MemberStatus) EnumDescriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{2}
-}
-
 type TreeKind int32
 
 const (
@@ -192,11 +143,11 @@ func (x TreeKind) String() string {
 }
 
 func (TreeKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_spore_proto_enumTypes[3].Descriptor()
+	return file_spore_proto_enumTypes[2].Descriptor()
 }
 
 func (TreeKind) Type() protoreflect.EnumType {
-	return &file_spore_proto_enumTypes[3]
+	return &file_spore_proto_enumTypes[2]
 }
 
 func (x TreeKind) Number() protoreflect.EnumNumber {
@@ -205,19 +156,70 @@ func (x TreeKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TreeKind.Descriptor instead.
 func (TreeKind) EnumDescriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{2}
+}
+
+type LinkEvent int32
+
+const (
+	LinkEvent_LINK_ADD          LinkEvent = 0
+	LinkEvent_LINK_REMOVE       LinkEvent = 1
+	LinkEvent_TOMBSTONE         LinkEvent = 2
+	LinkEvent_TOMBSTONE_REMOVED LinkEvent = 3
+)
+
+// Enum value maps for LinkEvent.
+var (
+	LinkEvent_name = map[int32]string{
+		0: "LINK_ADD",
+		1: "LINK_REMOVE",
+		2: "TOMBSTONE",
+		3: "TOMBSTONE_REMOVED",
+	}
+	LinkEvent_value = map[string]int32{
+		"LINK_ADD":          0,
+		"LINK_REMOVE":       1,
+		"TOMBSTONE":         2,
+		"TOMBSTONE_REMOVED": 3,
+	}
+)
+
+func (x LinkEvent) Enum() *LinkEvent {
+	p := new(LinkEvent)
+	*p = x
+	return p
+}
+
+func (x LinkEvent) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LinkEvent) Descriptor() protoreflect.EnumDescriptor {
+	return file_spore_proto_enumTypes[3].Descriptor()
+}
+
+func (LinkEvent) Type() protoreflect.EnumType {
+	return &file_spore_proto_enumTypes[3]
+}
+
+func (x LinkEvent) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LinkEvent.Descriptor instead.
+func (LinkEvent) EnumDescriptor() ([]byte, []int) {
 	return file_spore_proto_rawDescGZIP(), []int{3}
 }
 
 type SpawnRules struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	MaxGenerationDepth   int32                  `protobuf:"varint,1,opt,name=max_generation_depth,json=maxGenerationDepth,proto3" json:"max_generation_depth,omitempty"`
-	SpawnIntervalSeconds int32                  `protobuf:"varint,2,opt,name=spawn_interval_seconds,json=spawnIntervalSeconds,proto3" json:"spawn_interval_seconds,omitempty"` // used by norn without a biome only
-	SpawnMode            SpawnMode              `protobuf:"varint,3,opt,name=spawn_mode,json=spawnMode,proto3,enum=spore.SpawnMode" json:"spawn_mode,omitempty"`
-	MaxChildrenPerNode   int32                  `protobuf:"varint,4,opt,name=max_children_per_node,json=maxChildrenPerNode,proto3" json:"max_children_per_node,omitempty"` // N living children per node (was max_children_per_batch), 0 = default (5)
-	ActiveListSize       int32                  `protobuf:"varint,6,opt,name=active_list_size,json=activeListSize,proto3" json:"active_list_size,omitempty"`               // size of the active neighbour list, 0 = default (5)
-	BiomeAddress         string                 `protobuf:"bytes,7,opt,name=biome_address,json=biomeAddress,proto3" json:"biome_address,omitempty"`                        // host:port of sporebiome's Spawn service, empty = no biome
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	SpawnIntervalSeconds   int32                  `protobuf:"varint,2,opt,name=spawn_interval_seconds,json=spawnIntervalSeconds,proto3" json:"spawn_interval_seconds,omitempty"` // used by norn without a biome only
+	SpawnMode              SpawnMode              `protobuf:"varint,3,opt,name=spawn_mode,json=spawnMode,proto3,enum=spore.SpawnMode" json:"spawn_mode,omitempty"`
+	ActiveListSize         int32                  `protobuf:"varint,6,opt,name=active_list_size,json=activeListSize,proto3" json:"active_list_size,omitempty"`                         // size of the active neighbour list, 0 = default (5)
+	BiomeAddress           string                 `protobuf:"bytes,7,opt,name=biome_address,json=biomeAddress,proto3" json:"biome_address,omitempty"`                                  // host:port of sporebiome's Spawn service, empty = no biome
+	ActiveThresholdPercent int32                  `protobuf:"varint,8,opt,name=active_threshold_percent,json=activeThresholdPercent,proto3" json:"active_threshold_percent,omitempty"` // "at risk" threshold in % of active_list_size, rounded up, 0 = default (60)
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *SpawnRules) Reset() {
@@ -250,13 +252,6 @@ func (*SpawnRules) Descriptor() ([]byte, []int) {
 	return file_spore_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *SpawnRules) GetMaxGenerationDepth() int32 {
-	if x != nil {
-		return x.MaxGenerationDepth
-	}
-	return 0
-}
-
 func (x *SpawnRules) GetSpawnIntervalSeconds() int32 {
 	if x != nil {
 		return x.SpawnIntervalSeconds
@@ -271,13 +266,6 @@ func (x *SpawnRules) GetSpawnMode() SpawnMode {
 	return SpawnMode_PROCESS
 }
 
-func (x *SpawnRules) GetMaxChildrenPerNode() int32 {
-	if x != nil {
-		return x.MaxChildrenPerNode
-	}
-	return 0
-}
-
 func (x *SpawnRules) GetActiveListSize() int32 {
 	if x != nil {
 		return x.ActiveListSize
@@ -290,6 +278,13 @@ func (x *SpawnRules) GetBiomeAddress() string {
 		return x.BiomeAddress
 	}
 	return ""
+}
+
+func (x *SpawnRules) GetActiveThresholdPercent() int32 {
+	if x != nil {
+		return x.ActiveThresholdPercent
+	}
+	return 0
 }
 
 type Genesis struct {
@@ -672,29 +667,33 @@ func (x *TerminateAck) GetReceived() bool {
 	return false
 }
 
-type MemberState struct {
+// LeafBody is the signed part of a leaf; serialized deterministically.
+type LeafBody struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Address       string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
-	Status        MemberStatus           `protobuf:"varint,2,opt,name=status,proto3,enum=spore.MemberStatus" json:"status,omitempty"`
-	Incarnation   int64                  `protobuf:"varint,3,opt,name=incarnation,proto3" json:"incarnation,omitempty"`
+	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`                      // where to send Ping and Befriend
+	ParentId      string                 `protobuf:"bytes,3,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`    // empty for the first node
+	PublicKey     []byte                 `protobuf:"bytes,4,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"` // Ed25519, never changes during the node's life
+	Version       int64                  `protobuf:"varint,5,opt,name=version,proto3" json:"version,omitempty"`                     // 0 = birth leaf from the parent; grows at the owner
+	Links         []string               `protobuf:"bytes,6,rep,name=links,proto3" json:"links,omitempty"`                          // owner's active list, node_ids sorted ascending
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *MemberState) Reset() {
-	*x = MemberState{}
+func (x *LeafBody) Reset() {
+	*x = LeafBody{}
 	mi := &file_spore_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *MemberState) String() string {
+func (x *LeafBody) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*MemberState) ProtoMessage() {}
+func (*LeafBody) ProtoMessage() {}
 
-func (x *MemberState) ProtoReflect() protoreflect.Message {
+func (x *LeafBody) ProtoReflect() protoreflect.Message {
 	mi := &file_spore_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -706,43 +705,197 @@ func (x *MemberState) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use MemberState.ProtoReflect.Descriptor instead.
-func (*MemberState) Descriptor() ([]byte, []int) {
+// Deprecated: Use LeafBody.ProtoReflect.Descriptor instead.
+func (*LeafBody) Descriptor() ([]byte, []int) {
 	return file_spore_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *MemberState) GetAddress() string {
+func (x *LeafBody) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *LeafBody) GetAddress() string {
 	if x != nil {
 		return x.Address
 	}
 	return ""
 }
 
-func (x *MemberState) GetStatus() MemberStatus {
+func (x *LeafBody) GetParentId() string {
 	if x != nil {
-		return x.Status
+		return x.ParentId
 	}
-	return MemberStatus_ALIVE
+	return ""
 }
 
-func (x *MemberState) GetIncarnation() int64 {
+func (x *LeafBody) GetPublicKey() []byte {
 	if x != nil {
-		return x.Incarnation
+		return x.PublicKey
+	}
+	return nil
+}
+
+func (x *LeafBody) GetVersion() int64 {
+	if x != nil {
+		return x.Version
 	}
 	return 0
 }
 
+func (x *LeafBody) GetLinks() []string {
+	if x != nil {
+		return x.Links
+	}
+	return nil
+}
+
+type Leaf struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Body          *LeafBody              `protobuf:"bytes,1,opt,name=body,proto3" json:"body,omitempty"`
+	Signature     []byte                 `protobuf:"bytes,2,opt,name=signature,proto3" json:"signature,omitempty"` // owner's Ed25519 over body bytes; empty for a birth leaf (version 0)
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Leaf) Reset() {
+	*x = Leaf{}
+	mi := &file_spore_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Leaf) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Leaf) ProtoMessage() {}
+
+func (x *Leaf) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Leaf.ProtoReflect.Descriptor instead.
+func (*Leaf) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *Leaf) GetBody() *LeafBody {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+func (x *Leaf) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
+}
+
+type PushLeavesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Leaves        []*Leaf                `protobuf:"bytes,1,rep,name=leaves,proto3" json:"leaves,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PushLeavesRequest) Reset() {
+	*x = PushLeavesRequest{}
+	mi := &file_spore_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PushLeavesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PushLeavesRequest) ProtoMessage() {}
+
+func (x *PushLeavesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PushLeavesRequest.ProtoReflect.Descriptor instead.
+func (*PushLeavesRequest) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *PushLeavesRequest) GetLeaves() []*Leaf {
+	if x != nil {
+		return x.Leaves
+	}
+	return nil
+}
+
+type PushLeavesAck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PushLeavesAck) Reset() {
+	*x = PushLeavesAck{}
+	mi := &file_spore_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PushLeavesAck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PushLeavesAck) ProtoMessage() {}
+
+func (x *PushLeavesAck) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PushLeavesAck.ProtoReflect.Descriptor instead.
+func (*PushLeavesAck) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{11}
+}
+
+// Not signed: only the answer is, because only the answer changes state
+// (the caller drops a neighbour that says it is not one).
 type PingRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	FromAddress   string                 `protobuf:"bytes,1,opt,name=from_address,json=fromAddress,proto3" json:"from_address,omitempty"`
-	Piggyback     []*MemberState         `protobuf:"bytes,2,rep,name=piggyback,proto3" json:"piggyback,omitempty"`
+	FromNodeId    string                 `protobuf:"bytes,1,opt,name=from_node_id,json=fromNodeId,proto3" json:"from_node_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PingRequest) Reset() {
 	*x = PingRequest{}
-	mi := &file_spore_proto_msgTypes[9]
+	mi := &file_spore_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -754,7 +907,7 @@ func (x *PingRequest) String() string {
 func (*PingRequest) ProtoMessage() {}
 
 func (x *PingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[9]
+	mi := &file_spore_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -767,33 +920,27 @@ func (x *PingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PingRequest.ProtoReflect.Descriptor instead.
 func (*PingRequest) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{9}
+	return file_spore_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *PingRequest) GetFromAddress() string {
+func (x *PingRequest) GetFromNodeId() string {
 	if x != nil {
-		return x.FromAddress
+		return x.FromNodeId
 	}
 	return ""
 }
 
-func (x *PingRequest) GetPiggyback() []*MemberState {
-	if x != nil {
-		return x.Piggyback
-	}
-	return nil
-}
-
 type PingResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Piggyback     []*MemberState         `protobuf:"bytes,2,rep,name=piggyback,proto3" json:"piggyback,omitempty"`
+	IsNeighbour   bool                   `protobuf:"varint,1,opt,name=is_neighbour,json=isNeighbour,proto3" json:"is_neighbour,omitempty"`
+	Signature     []byte                 `protobuf:"bytes,2,opt,name=signature,proto3" json:"signature,omitempty"` // responder's Ed25519 over (to_node_id, is_neighbour)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PingResponse) Reset() {
 	*x = PingResponse{}
-	mi := &file_spore_proto_msgTypes[10]
+	mi := &file_spore_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -805,7 +952,7 @@ func (x *PingResponse) String() string {
 func (*PingResponse) ProtoMessage() {}
 
 func (x *PingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[10]
+	mi := &file_spore_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -818,38 +965,50 @@ func (x *PingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PingResponse.ProtoReflect.Descriptor instead.
 func (*PingResponse) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{10}
+	return file_spore_proto_rawDescGZIP(), []int{13}
 }
 
-func (x *PingResponse) GetPiggyback() []*MemberState {
+func (x *PingResponse) GetIsNeighbour() bool {
 	if x != nil {
-		return x.Piggyback
+		return x.IsNeighbour
+	}
+	return false
+}
+
+func (x *PingResponse) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
 	}
 	return nil
 }
 
-type IndirectPingRequest struct {
+type BefriendRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TargetAddress string                 `protobuf:"bytes,1,opt,name=target_address,json=targetAddress,proto3" json:"target_address,omitempty"`
+	FromNodeId    string                 `protobuf:"bytes,1,opt,name=from_node_id,json=fromNodeId,proto3" json:"from_node_id,omitempty"`
+	FromAddress   string                 `protobuf:"bytes,2,opt,name=from_address,json=fromAddress,proto3" json:"from_address,omitempty"`
+	ToNodeId      string                 `protobuf:"bytes,3,opt,name=to_node_id,json=toNodeId,proto3" json:"to_node_id,omitempty"`
+	Force         bool                   `protobuf:"varint,4,opt,name=force,proto3" json:"force,omitempty"`
+	SenderLeaf    *Leaf                  `protobuf:"bytes,5,opt,name=sender_leaf,json=senderLeaf,proto3" json:"sender_leaf,omitempty"` // sender's current signed leaf, for a receiver that has none yet
+	Signature     []byte                 `protobuf:"bytes,6,opt,name=signature,proto3" json:"signature,omitempty"`                     // sender's Ed25519 over fields 1-4
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *IndirectPingRequest) Reset() {
-	*x = IndirectPingRequest{}
-	mi := &file_spore_proto_msgTypes[11]
+func (x *BefriendRequest) Reset() {
+	*x = BefriendRequest{}
+	mi := &file_spore_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *IndirectPingRequest) String() string {
+func (x *BefriendRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*IndirectPingRequest) ProtoMessage() {}
+func (*BefriendRequest) ProtoMessage() {}
 
-func (x *IndirectPingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[11]
+func (x *BefriendRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -860,40 +1019,76 @@ func (x *IndirectPingRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use IndirectPingRequest.ProtoReflect.Descriptor instead.
-func (*IndirectPingRequest) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{11}
+// Deprecated: Use BefriendRequest.ProtoReflect.Descriptor instead.
+func (*BefriendRequest) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{14}
 }
 
-func (x *IndirectPingRequest) GetTargetAddress() string {
+func (x *BefriendRequest) GetFromNodeId() string {
 	if x != nil {
-		return x.TargetAddress
+		return x.FromNodeId
 	}
 	return ""
 }
 
-type IndirectPingResponse struct {
+func (x *BefriendRequest) GetFromAddress() string {
+	if x != nil {
+		return x.FromAddress
+	}
+	return ""
+}
+
+func (x *BefriendRequest) GetToNodeId() string {
+	if x != nil {
+		return x.ToNodeId
+	}
+	return ""
+}
+
+func (x *BefriendRequest) GetForce() bool {
+	if x != nil {
+		return x.Force
+	}
+	return false
+}
+
+func (x *BefriendRequest) GetSenderLeaf() *Leaf {
+	if x != nil {
+		return x.SenderLeaf
+	}
+	return nil
+}
+
+func (x *BefriendRequest) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
+}
+
+type BefriendResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Acked         bool                   `protobuf:"varint,1,opt,name=acked,proto3" json:"acked,omitempty"`
+	Accepted      bool                   `protobuf:"varint,1,opt,name=accepted,proto3" json:"accepted,omitempty"`
+	Signature     []byte                 `protobuf:"bytes,2,opt,name=signature,proto3" json:"signature,omitempty"` // responder's Ed25519
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *IndirectPingResponse) Reset() {
-	*x = IndirectPingResponse{}
-	mi := &file_spore_proto_msgTypes[12]
+func (x *BefriendResponse) Reset() {
+	*x = BefriendResponse{}
+	mi := &file_spore_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *IndirectPingResponse) String() string {
+func (x *BefriendResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*IndirectPingResponse) ProtoMessage() {}
+func (*BefriendResponse) ProtoMessage() {}
 
-func (x *IndirectPingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[12]
+func (x *BefriendResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -904,30 +1099,135 @@ func (x *IndirectPingResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use IndirectPingResponse.ProtoReflect.Descriptor instead.
-func (*IndirectPingResponse) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{12}
+// Deprecated: Use BefriendResponse.ProtoReflect.Descriptor instead.
+func (*BefriendResponse) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{15}
 }
 
-func (x *IndirectPingResponse) GetAcked() bool {
+func (x *BefriendResponse) GetAccepted() bool {
 	if x != nil {
-		return x.Acked
+		return x.Accepted
 	}
 	return false
+}
+
+func (x *BefriendResponse) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
+}
+
+type DisconnectRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FromNodeId    string                 `protobuf:"bytes,1,opt,name=from_node_id,json=fromNodeId,proto3" json:"from_node_id,omitempty"`
+	ToNodeId      string                 `protobuf:"bytes,2,opt,name=to_node_id,json=toNodeId,proto3" json:"to_node_id,omitempty"`
+	Signature     []byte                 `protobuf:"bytes,3,opt,name=signature,proto3" json:"signature,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisconnectRequest) Reset() {
+	*x = DisconnectRequest{}
+	mi := &file_spore_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectRequest) ProtoMessage() {}
+
+func (x *DisconnectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectRequest.ProtoReflect.Descriptor instead.
+func (*DisconnectRequest) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *DisconnectRequest) GetFromNodeId() string {
+	if x != nil {
+		return x.FromNodeId
+	}
+	return ""
+}
+
+func (x *DisconnectRequest) GetToNodeId() string {
+	if x != nil {
+		return x.ToNodeId
+	}
+	return ""
+}
+
+func (x *DisconnectRequest) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
+}
+
+type DisconnectAck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisconnectAck) Reset() {
+	*x = DisconnectAck{}
+	mi := &file_spore_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectAck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectAck) ProtoMessage() {}
+
+func (x *DisconnectAck) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectAck.ProtoReflect.Descriptor instead.
+func (*DisconnectAck) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{17}
 }
 
 type GossipExchange struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	DataRootHash    []byte                 `protobuf:"bytes,1,opt,name=data_root_hash,json=dataRootHash,proto3" json:"data_root_hash,omitempty"`
 	MetricsRootHash []byte                 `protobuf:"bytes,2,opt,name=metrics_root_hash,json=metricsRootHash,proto3" json:"metrics_root_hash,omitempty"`
-	KnownPeers      []string               `protobuf:"bytes,3,rep,name=known_peers,json=knownPeers,proto3" json:"known_peers,omitempty"`
+	GraphVersions   map[string]int64       `protobuf:"bytes,4,rep,name=graph_versions,json=graphVersions,proto3" json:"graph_versions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"` // request: sender's version map
+	GraphLeaves     []*Leaf                `protobuf:"bytes,5,rep,name=graph_leaves,json=graphLeaves,proto3" json:"graph_leaves,omitempty"`                                                                                  // response: leaves newer at the responder
+	GraphWanted     []string               `protobuf:"bytes,6,rep,name=graph_wanted,json=graphWanted,proto3" json:"graph_wanted,omitempty"`                                                                                  // response: node_ids the responder asks for
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GossipExchange) Reset() {
 	*x = GossipExchange{}
-	mi := &file_spore_proto_msgTypes[13]
+	mi := &file_spore_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -939,7 +1239,7 @@ func (x *GossipExchange) String() string {
 func (*GossipExchange) ProtoMessage() {}
 
 func (x *GossipExchange) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[13]
+	mi := &file_spore_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -952,7 +1252,7 @@ func (x *GossipExchange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GossipExchange.ProtoReflect.Descriptor instead.
 func (*GossipExchange) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{13}
+	return file_spore_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GossipExchange) GetDataRootHash() []byte {
@@ -969,9 +1269,23 @@ func (x *GossipExchange) GetMetricsRootHash() []byte {
 	return nil
 }
 
-func (x *GossipExchange) GetKnownPeers() []string {
+func (x *GossipExchange) GetGraphVersions() map[string]int64 {
 	if x != nil {
-		return x.KnownPeers
+		return x.GraphVersions
+	}
+	return nil
+}
+
+func (x *GossipExchange) GetGraphLeaves() []*Leaf {
+	if x != nil {
+		return x.GraphLeaves
+	}
+	return nil
+}
+
+func (x *GossipExchange) GetGraphWanted() []string {
+	if x != nil {
+		return x.GraphWanted
 	}
 	return nil
 }
@@ -988,7 +1302,7 @@ type MerklePath struct {
 
 func (x *MerklePath) Reset() {
 	*x = MerklePath{}
-	mi := &file_spore_proto_msgTypes[14]
+	mi := &file_spore_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1000,7 +1314,7 @@ func (x *MerklePath) String() string {
 func (*MerklePath) ProtoMessage() {}
 
 func (x *MerklePath) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[14]
+	mi := &file_spore_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1013,7 +1327,7 @@ func (x *MerklePath) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerklePath.ProtoReflect.Descriptor instead.
 func (*MerklePath) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{14}
+	return file_spore_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MerklePath) GetDepth() uint32 {
@@ -1040,7 +1354,7 @@ type MerkleChildrenRequest struct {
 
 func (x *MerkleChildrenRequest) Reset() {
 	*x = MerkleChildrenRequest{}
-	mi := &file_spore_proto_msgTypes[15]
+	mi := &file_spore_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1052,7 +1366,7 @@ func (x *MerkleChildrenRequest) String() string {
 func (*MerkleChildrenRequest) ProtoMessage() {}
 
 func (x *MerkleChildrenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[15]
+	mi := &file_spore_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1065,7 +1379,7 @@ func (x *MerkleChildrenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerkleChildrenRequest.ProtoReflect.Descriptor instead.
 func (*MerkleChildrenRequest) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{15}
+	return file_spore_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *MerkleChildrenRequest) GetTree() TreeKind {
@@ -1092,7 +1406,7 @@ type MerkleNodeHashes struct {
 
 func (x *MerkleNodeHashes) Reset() {
 	*x = MerkleNodeHashes{}
-	mi := &file_spore_proto_msgTypes[16]
+	mi := &file_spore_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1104,7 +1418,7 @@ func (x *MerkleNodeHashes) String() string {
 func (*MerkleNodeHashes) ProtoMessage() {}
 
 func (x *MerkleNodeHashes) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[16]
+	mi := &file_spore_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1117,7 +1431,7 @@ func (x *MerkleNodeHashes) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerkleNodeHashes.ProtoReflect.Descriptor instead.
 func (*MerkleNodeHashes) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{16}
+	return file_spore_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *MerkleNodeHashes) GetLeftHash() []byte {
@@ -1143,7 +1457,7 @@ type MerkleChildrenResponse struct {
 
 func (x *MerkleChildrenResponse) Reset() {
 	*x = MerkleChildrenResponse{}
-	mi := &file_spore_proto_msgTypes[17]
+	mi := &file_spore_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1155,7 +1469,7 @@ func (x *MerkleChildrenResponse) String() string {
 func (*MerkleChildrenResponse) ProtoMessage() {}
 
 func (x *MerkleChildrenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[17]
+	mi := &file_spore_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1168,7 +1482,7 @@ func (x *MerkleChildrenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerkleChildrenResponse.ProtoReflect.Descriptor instead.
 func (*MerkleChildrenResponse) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{17}
+	return file_spore_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *MerkleChildrenResponse) GetNodes() []*MerkleNodeHashes {
@@ -1188,7 +1502,7 @@ type MerkleLeafRequest struct {
 
 func (x *MerkleLeafRequest) Reset() {
 	*x = MerkleLeafRequest{}
-	mi := &file_spore_proto_msgTypes[18]
+	mi := &file_spore_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1200,7 +1514,7 @@ func (x *MerkleLeafRequest) String() string {
 func (*MerkleLeafRequest) ProtoMessage() {}
 
 func (x *MerkleLeafRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[18]
+	mi := &file_spore_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1213,7 +1527,7 @@ func (x *MerkleLeafRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerkleLeafRequest.ProtoReflect.Descriptor instead.
 func (*MerkleLeafRequest) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{18}
+	return file_spore_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *MerkleLeafRequest) GetTree() TreeKind {
@@ -1240,7 +1554,7 @@ type MerkleLeafGroup struct {
 
 func (x *MerkleLeafGroup) Reset() {
 	*x = MerkleLeafGroup{}
-	mi := &file_spore_proto_msgTypes[19]
+	mi := &file_spore_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1252,7 +1566,7 @@ func (x *MerkleLeafGroup) String() string {
 func (*MerkleLeafGroup) ProtoMessage() {}
 
 func (x *MerkleLeafGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[19]
+	mi := &file_spore_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1265,7 +1579,7 @@ func (x *MerkleLeafGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerkleLeafGroup.ProtoReflect.Descriptor instead.
 func (*MerkleLeafGroup) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{19}
+	return file_spore_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *MerkleLeafGroup) GetGroupPrefix() uint32 {
@@ -1291,7 +1605,7 @@ type MerkleLeafResponse struct {
 
 func (x *MerkleLeafResponse) Reset() {
 	*x = MerkleLeafResponse{}
-	mi := &file_spore_proto_msgTypes[20]
+	mi := &file_spore_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1303,7 +1617,7 @@ func (x *MerkleLeafResponse) String() string {
 func (*MerkleLeafResponse) ProtoMessage() {}
 
 func (x *MerkleLeafResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[20]
+	mi := &file_spore_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1316,7 +1630,7 @@ func (x *MerkleLeafResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerkleLeafResponse.ProtoReflect.Descriptor instead.
 func (*MerkleLeafResponse) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{20}
+	return file_spore_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *MerkleLeafResponse) GetGroups() []*MerkleLeafGroup {
@@ -1336,7 +1650,7 @@ type GetObjectsRequest struct {
 
 func (x *GetObjectsRequest) Reset() {
 	*x = GetObjectsRequest{}
-	mi := &file_spore_proto_msgTypes[21]
+	mi := &file_spore_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1348,7 +1662,7 @@ func (x *GetObjectsRequest) String() string {
 func (*GetObjectsRequest) ProtoMessage() {}
 
 func (x *GetObjectsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[21]
+	mi := &file_spore_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1361,7 +1675,7 @@ func (x *GetObjectsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetObjectsRequest.ProtoReflect.Descriptor instead.
 func (*GetObjectsRequest) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{21}
+	return file_spore_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetObjectsRequest) GetTree() TreeKind {
@@ -1387,7 +1701,7 @@ type GetObjectsResponse struct {
 
 func (x *GetObjectsResponse) Reset() {
 	*x = GetObjectsResponse{}
-	mi := &file_spore_proto_msgTypes[22]
+	mi := &file_spore_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1399,7 +1713,7 @@ func (x *GetObjectsResponse) String() string {
 func (*GetObjectsResponse) ProtoMessage() {}
 
 func (x *GetObjectsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[22]
+	mi := &file_spore_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1412,7 +1726,7 @@ func (x *GetObjectsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetObjectsResponse.ProtoReflect.Descriptor instead.
 func (*GetObjectsResponse) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{22}
+	return file_spore_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetObjectsResponse) GetObjects() []*StoredObject {
@@ -1437,7 +1751,7 @@ type CommandStats struct {
 
 func (x *CommandStats) Reset() {
 	*x = CommandStats{}
-	mi := &file_spore_proto_msgTypes[23]
+	mi := &file_spore_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1449,7 +1763,7 @@ func (x *CommandStats) String() string {
 func (*CommandStats) ProtoMessage() {}
 
 func (x *CommandStats) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[23]
+	mi := &file_spore_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1462,7 +1776,7 @@ func (x *CommandStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandStats.ProtoReflect.Descriptor instead.
 func (*CommandStats) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{23}
+	return file_spore_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CommandStats) GetStored() int64 {
@@ -1526,7 +1840,7 @@ type StorageStats struct {
 
 func (x *StorageStats) Reset() {
 	*x = StorageStats{}
-	mi := &file_spore_proto_msgTypes[24]
+	mi := &file_spore_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1538,7 +1852,7 @@ func (x *StorageStats) String() string {
 func (*StorageStats) ProtoMessage() {}
 
 func (x *StorageStats) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[24]
+	mi := &file_spore_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1551,7 +1865,7 @@ func (x *StorageStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StorageStats.ProtoReflect.Descriptor instead.
 func (*StorageStats) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{24}
+	return file_spore_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *StorageStats) GetObjectCount() int64 {
@@ -1593,7 +1907,7 @@ type MerkleSyncStats struct {
 
 func (x *MerkleSyncStats) Reset() {
 	*x = MerkleSyncStats{}
-	mi := &file_spore_proto_msgTypes[25]
+	mi := &file_spore_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1605,7 +1919,7 @@ func (x *MerkleSyncStats) String() string {
 func (*MerkleSyncStats) ProtoMessage() {}
 
 func (x *MerkleSyncStats) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[25]
+	mi := &file_spore_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1618,7 +1932,7 @@ func (x *MerkleSyncStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MerkleSyncStats.ProtoReflect.Descriptor instead.
 func (*MerkleSyncStats) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{25}
+	return file_spore_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *MerkleSyncStats) GetRounds() int64 {
@@ -1651,19 +1965,17 @@ type MetricsSnapshot struct {
 	CpuPercent     float64                `protobuf:"fixed64,5,opt,name=cpu_percent,json=cpuPercent,proto3" json:"cpu_percent,omitempty"`
 	MemoryRssBytes int64                  `protobuf:"varint,6,opt,name=memory_rss_bytes,json=memoryRssBytes,proto3" json:"memory_rss_bytes,omitempty"`
 	Goroutines     int64                  `protobuf:"varint,7,opt,name=goroutines,proto3" json:"goroutines,omitempty"`
-	MembersAlive   int64                  `protobuf:"varint,8,opt,name=members_alive,json=membersAlive,proto3" json:"members_alive,omitempty"`
-	MembersSuspect int64                  `protobuf:"varint,9,opt,name=members_suspect,json=membersSuspect,proto3" json:"members_suspect,omitempty"`
-	MembersDead    int64                  `protobuf:"varint,10,opt,name=members_dead,json=membersDead,proto3" json:"members_dead,omitempty"`
 	Commands       *CommandStats          `protobuf:"bytes,11,opt,name=commands,proto3" json:"commands,omitempty"`
 	Storage        *StorageStats          `protobuf:"bytes,12,opt,name=storage,proto3" json:"storage,omitempty"`
 	MerkleSync     *MerkleSyncStats       `protobuf:"bytes,13,opt,name=merkle_sync,json=merkleSync,proto3" json:"merkle_sync,omitempty"`
+	LinkJournal    []*LinkJournalEntry    `protobuf:"bytes,14,rep,name=link_journal,json=linkJournal,proto3" json:"link_journal,omitempty"` // entries since the previous snapshot (delta)
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MetricsSnapshot) Reset() {
 	*x = MetricsSnapshot{}
-	mi := &file_spore_proto_msgTypes[26]
+	mi := &file_spore_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1675,7 +1987,7 @@ func (x *MetricsSnapshot) String() string {
 func (*MetricsSnapshot) ProtoMessage() {}
 
 func (x *MetricsSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[26]
+	mi := &file_spore_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1688,7 +2000,7 @@ func (x *MetricsSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricsSnapshot.ProtoReflect.Descriptor instead.
 func (*MetricsSnapshot) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{26}
+	return file_spore_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *MetricsSnapshot) GetNodeId() string {
@@ -1740,27 +2052,6 @@ func (x *MetricsSnapshot) GetGoroutines() int64 {
 	return 0
 }
 
-func (x *MetricsSnapshot) GetMembersAlive() int64 {
-	if x != nil {
-		return x.MembersAlive
-	}
-	return 0
-}
-
-func (x *MetricsSnapshot) GetMembersSuspect() int64 {
-	if x != nil {
-		return x.MembersSuspect
-	}
-	return 0
-}
-
-func (x *MetricsSnapshot) GetMembersDead() int64 {
-	if x != nil {
-		return x.MembersDead
-	}
-	return 0
-}
-
 func (x *MetricsSnapshot) GetCommands() *CommandStats {
 	if x != nil {
 		return x.Commands
@@ -1782,6 +2073,89 @@ func (x *MetricsSnapshot) GetMerkleSync() *MerkleSyncStats {
 	return nil
 }
 
+func (x *MetricsSnapshot) GetLinkJournal() []*LinkJournalEntry {
+	if x != nil {
+		return x.LinkJournal
+	}
+	return nil
+}
+
+type LinkJournalEntry struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Seq           int64                  `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`                       // per-node sequence, never reused
+	TimeUtc       string                 `protobuf:"bytes,2,opt,name=time_utc,json=timeUtc,proto3" json:"time_utc,omitempty"` // node's clock, RFC 3339
+	Event         LinkEvent              `protobuf:"varint,3,opt,name=event,proto3,enum=spore.LinkEvent" json:"event,omitempty"`
+	PeerNodeId    string                 `protobuf:"bytes,4,opt,name=peer_node_id,json=peerNodeId,proto3" json:"peer_node_id,omitempty"`
+	Detail        string                 `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"` // reason, e.g. born_from, ping_timeout, evicted
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LinkJournalEntry) Reset() {
+	*x = LinkJournalEntry{}
+	mi := &file_spore_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkJournalEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkJournalEntry) ProtoMessage() {}
+
+func (x *LinkJournalEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_spore_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkJournalEntry.ProtoReflect.Descriptor instead.
+func (*LinkJournalEntry) Descriptor() ([]byte, []int) {
+	return file_spore_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *LinkJournalEntry) GetSeq() int64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *LinkJournalEntry) GetTimeUtc() string {
+	if x != nil {
+		return x.TimeUtc
+	}
+	return ""
+}
+
+func (x *LinkJournalEntry) GetEvent() LinkEvent {
+	if x != nil {
+		return x.Event
+	}
+	return LinkEvent_LINK_ADD
+}
+
+func (x *LinkJournalEntry) GetPeerNodeId() string {
+	if x != nil {
+		return x.PeerNodeId
+	}
+	return ""
+}
+
+func (x *LinkJournalEntry) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
 type NornMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Body:
@@ -1797,7 +2171,7 @@ type NornMessage struct {
 
 func (x *NornMessage) Reset() {
 	*x = NornMessage{}
-	mi := &file_spore_proto_msgTypes[27]
+	mi := &file_spore_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1809,7 +2183,7 @@ func (x *NornMessage) String() string {
 func (*NornMessage) ProtoMessage() {}
 
 func (x *NornMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[27]
+	mi := &file_spore_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1822,7 +2196,7 @@ func (x *NornMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NornMessage.ProtoReflect.Descriptor instead.
 func (*NornMessage) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{27}
+	return file_spore_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *NornMessage) GetBody() isNornMessage_Body {
@@ -1877,7 +2251,7 @@ type NornMessage_Ready struct {
 }
 
 type NornMessage_Pause struct {
-	Pause *Pause `protobuf:"bytes,2,opt,name=pause,proto3,oneof"` // leave the queue while the node has N living children
+	Pause *Pause `protobuf:"bytes,2,opt,name=pause,proto3,oneof"` // leave the queue while the node has no free active slot
 }
 
 type NornMessage_Confirm struct {
@@ -1905,7 +2279,7 @@ type Ready struct {
 
 func (x *Ready) Reset() {
 	*x = Ready{}
-	mi := &file_spore_proto_msgTypes[28]
+	mi := &file_spore_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1917,7 +2291,7 @@ func (x *Ready) String() string {
 func (*Ready) ProtoMessage() {}
 
 func (x *Ready) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[28]
+	mi := &file_spore_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1930,7 +2304,7 @@ func (x *Ready) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ready.ProtoReflect.Descriptor instead.
 func (*Ready) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{28}
+	return file_spore_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *Ready) GetRequesterMachine() string {
@@ -1948,7 +2322,7 @@ type Pause struct {
 
 func (x *Pause) Reset() {
 	*x = Pause{}
-	mi := &file_spore_proto_msgTypes[29]
+	mi := &file_spore_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1960,7 +2334,7 @@ func (x *Pause) String() string {
 func (*Pause) ProtoMessage() {}
 
 func (x *Pause) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[29]
+	mi := &file_spore_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1973,20 +2347,20 @@ func (x *Pause) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pause.ProtoReflect.Descriptor instead.
 func (*Pause) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{29}
+	return file_spore_proto_rawDescGZIP(), []int{35}
 }
 
 type Confirm struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	OfferId       string                 `protobuf:"bytes,1,opt,name=offer_id,json=offerId,proto3" json:"offer_id,omitempty"`
-	NodeUuid      string                 `protobuf:"bytes,2,opt,name=node_uuid,json=nodeUuid,proto3" json:"node_uuid,omitempty"` // UUID of the child (ADR 035)
+	NodeUuid      string                 `protobuf:"bytes,2,opt,name=node_uuid,json=nodeUuid,proto3" json:"node_uuid,omitempty"` // UUID of the child
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Confirm) Reset() {
 	*x = Confirm{}
-	mi := &file_spore_proto_msgTypes[30]
+	mi := &file_spore_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1998,7 +2372,7 @@ func (x *Confirm) String() string {
 func (*Confirm) ProtoMessage() {}
 
 func (x *Confirm) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[30]
+	mi := &file_spore_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2011,7 +2385,7 @@ func (x *Confirm) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Confirm.ProtoReflect.Descriptor instead.
 func (*Confirm) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{30}
+	return file_spore_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *Confirm) GetOfferId() string {
@@ -2038,7 +2412,7 @@ type Decline struct {
 
 func (x *Decline) Reset() {
 	*x = Decline{}
-	mi := &file_spore_proto_msgTypes[31]
+	mi := &file_spore_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2050,7 +2424,7 @@ func (x *Decline) String() string {
 func (*Decline) ProtoMessage() {}
 
 func (x *Decline) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[31]
+	mi := &file_spore_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2063,7 +2437,7 @@ func (x *Decline) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Decline.ProtoReflect.Descriptor instead.
 func (*Decline) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{31}
+	return file_spore_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *Decline) GetOfferId() string {
@@ -2092,7 +2466,7 @@ type BiomeMessage struct {
 
 func (x *BiomeMessage) Reset() {
 	*x = BiomeMessage{}
-	mi := &file_spore_proto_msgTypes[32]
+	mi := &file_spore_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2104,7 +2478,7 @@ func (x *BiomeMessage) String() string {
 func (*BiomeMessage) ProtoMessage() {}
 
 func (x *BiomeMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[32]
+	mi := &file_spore_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2117,7 +2491,7 @@ func (x *BiomeMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BiomeMessage.ProtoReflect.Descriptor instead.
 func (*BiomeMessage) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{32}
+	return file_spore_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *BiomeMessage) GetBody() isBiomeMessage_Body {
@@ -2158,7 +2532,7 @@ type Offer struct {
 
 func (x *Offer) Reset() {
 	*x = Offer{}
-	mi := &file_spore_proto_msgTypes[33]
+	mi := &file_spore_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2170,7 +2544,7 @@ func (x *Offer) String() string {
 func (*Offer) ProtoMessage() {}
 
 func (x *Offer) ProtoReflect() protoreflect.Message {
-	mi := &file_spore_proto_msgTypes[33]
+	mi := &file_spore_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2183,7 +2557,7 @@ func (x *Offer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Offer.ProtoReflect.Descriptor instead.
 func (*Offer) Descriptor() ([]byte, []int) {
-	return file_spore_proto_rawDescGZIP(), []int{33}
+	return file_spore_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *Offer) GetOfferId() string {
@@ -2218,16 +2592,15 @@ var File_spore_proto protoreflect.FileDescriptor
 
 const file_spore_proto_rawDesc = "" +
 	"\n" +
-	"\vspore.proto\x12\x05spore\"\xad\x02\n" +
+	"\vspore.proto\x12\x05spore\"\x8e\x02\n" +
 	"\n" +
-	"SpawnRules\x120\n" +
-	"\x14max_generation_depth\x18\x01 \x01(\x05R\x12maxGenerationDepth\x124\n" +
+	"SpawnRules\x124\n" +
 	"\x16spawn_interval_seconds\x18\x02 \x01(\x05R\x14spawnIntervalSeconds\x12/\n" +
 	"\n" +
-	"spawn_mode\x18\x03 \x01(\x0e2\x10.spore.SpawnModeR\tspawnMode\x121\n" +
-	"\x15max_children_per_node\x18\x04 \x01(\x05R\x12maxChildrenPerNode\x12(\n" +
+	"spawn_mode\x18\x03 \x01(\x0e2\x10.spore.SpawnModeR\tspawnMode\x12(\n" +
 	"\x10active_list_size\x18\x06 \x01(\x05R\x0eactiveListSize\x12#\n" +
-	"\rbiome_address\x18\a \x01(\tR\fbiomeAddressJ\x04\b\x05\x10\x06\"\x83\x02\n" +
+	"\rbiome_address\x18\a \x01(\tR\fbiomeAddress\x128\n" +
+	"\x18active_threshold_percent\x18\b \x01(\x05R\x16activeThresholdPercentJ\x04\b\x05\x10\x06J\x04\b\x01\x10\x02J\x04\b\x04\x10\x05\"\x83\x02\n" +
 	"\aGenesis\x12\x1d\n" +
 	"\n" +
 	"network_id\x18\x01 \x01(\tR\tnetworkId\x12(\n" +
@@ -2252,25 +2625,56 @@ const file_spore_proto_rawDesc = "" +
 	"\x10TerminateRequest\x12\x1c\n" +
 	"\tsignature\x18\x01 \x01(\fR\tsignature\"*\n" +
 	"\fTerminateAck\x12\x1a\n" +
-	"\breceived\x18\x01 \x01(\bR\breceived\"v\n" +
-	"\vMemberState\x12\x18\n" +
-	"\aaddress\x18\x01 \x01(\tR\aaddress\x12+\n" +
-	"\x06status\x18\x02 \x01(\x0e2\x13.spore.MemberStatusR\x06status\x12 \n" +
-	"\vincarnation\x18\x03 \x01(\x03R\vincarnation\"b\n" +
-	"\vPingRequest\x12!\n" +
-	"\ffrom_address\x18\x01 \x01(\tR\vfromAddress\x120\n" +
-	"\tpiggyback\x18\x02 \x03(\v2\x12.spore.MemberStateR\tpiggyback\"@\n" +
-	"\fPingResponse\x120\n" +
-	"\tpiggyback\x18\x02 \x03(\v2\x12.spore.MemberStateR\tpiggyback\"<\n" +
-	"\x13IndirectPingRequest\x12%\n" +
-	"\x0etarget_address\x18\x01 \x01(\tR\rtargetAddress\",\n" +
-	"\x14IndirectPingResponse\x12\x14\n" +
-	"\x05acked\x18\x01 \x01(\bR\x05acked\"\x83\x01\n" +
+	"\breceived\x18\x01 \x01(\bR\breceived\"\xa9\x01\n" +
+	"\bLeafBody\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x1b\n" +
+	"\tparent_id\x18\x03 \x01(\tR\bparentId\x12\x1d\n" +
+	"\n" +
+	"public_key\x18\x04 \x01(\fR\tpublicKey\x12\x18\n" +
+	"\aversion\x18\x05 \x01(\x03R\aversion\x12\x14\n" +
+	"\x05links\x18\x06 \x03(\tR\x05links\"I\n" +
+	"\x04Leaf\x12#\n" +
+	"\x04body\x18\x01 \x01(\v2\x0f.spore.LeafBodyR\x04body\x12\x1c\n" +
+	"\tsignature\x18\x02 \x01(\fR\tsignature\"8\n" +
+	"\x11PushLeavesRequest\x12#\n" +
+	"\x06leaves\x18\x01 \x03(\v2\v.spore.LeafR\x06leaves\"\x0f\n" +
+	"\rPushLeavesAck\"/\n" +
+	"\vPingRequest\x12 \n" +
+	"\ffrom_node_id\x18\x01 \x01(\tR\n" +
+	"fromNodeId\"O\n" +
+	"\fPingResponse\x12!\n" +
+	"\fis_neighbour\x18\x01 \x01(\bR\visNeighbour\x12\x1c\n" +
+	"\tsignature\x18\x02 \x01(\fR\tsignature\"\xd6\x01\n" +
+	"\x0fBefriendRequest\x12 \n" +
+	"\ffrom_node_id\x18\x01 \x01(\tR\n" +
+	"fromNodeId\x12!\n" +
+	"\ffrom_address\x18\x02 \x01(\tR\vfromAddress\x12\x1c\n" +
+	"\n" +
+	"to_node_id\x18\x03 \x01(\tR\btoNodeId\x12\x14\n" +
+	"\x05force\x18\x04 \x01(\bR\x05force\x12,\n" +
+	"\vsender_leaf\x18\x05 \x01(\v2\v.spore.LeafR\n" +
+	"senderLeaf\x12\x1c\n" +
+	"\tsignature\x18\x06 \x01(\fR\tsignature\"L\n" +
+	"\x10BefriendResponse\x12\x1a\n" +
+	"\baccepted\x18\x01 \x01(\bR\baccepted\x12\x1c\n" +
+	"\tsignature\x18\x02 \x01(\fR\tsignature\"q\n" +
+	"\x11DisconnectRequest\x12 \n" +
+	"\ffrom_node_id\x18\x01 \x01(\tR\n" +
+	"fromNodeId\x12\x1c\n" +
+	"\n" +
+	"to_node_id\x18\x02 \x01(\tR\btoNodeId\x12\x1c\n" +
+	"\tsignature\x18\x03 \x01(\fR\tsignature\"\x0f\n" +
+	"\rDisconnectAck\"\xce\x02\n" +
 	"\x0eGossipExchange\x12$\n" +
 	"\x0edata_root_hash\x18\x01 \x01(\fR\fdataRootHash\x12*\n" +
-	"\x11metrics_root_hash\x18\x02 \x01(\fR\x0fmetricsRootHash\x12\x1f\n" +
-	"\vknown_peers\x18\x03 \x03(\tR\n" +
-	"knownPeers\"C\n" +
+	"\x11metrics_root_hash\x18\x02 \x01(\fR\x0fmetricsRootHash\x12O\n" +
+	"\x0egraph_versions\x18\x04 \x03(\v2(.spore.GossipExchange.GraphVersionsEntryR\rgraphVersions\x12.\n" +
+	"\fgraph_leaves\x18\x05 \x03(\v2\v.spore.LeafR\vgraphLeaves\x12!\n" +
+	"\fgraph_wanted\x18\x06 \x03(\tR\vgraphWanted\x1a@\n" +
+	"\x12GraphVersionsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01J\x04\b\x03\x10\x04\"C\n" +
 	"\n" +
 	"MerklePath\x12\x14\n" +
 	"\x05depth\x18\x01 \x01(\rR\x05depth\x12\x1f\n" +
@@ -2317,7 +2721,7 @@ const file_spore_proto_rawDesc = "" +
 	"\x0fMerkleSyncStats\x12\x16\n" +
 	"\x06rounds\x18\x01 \x01(\x03R\x06rounds\x12%\n" +
 	"\x0eobjects_synced\x18\x02 \x01(\x03R\robjectsSynced\x12!\n" +
-	"\fbytes_synced\x18\x03 \x01(\x03R\vbytesSynced\"\x89\x04\n" +
+	"\fbytes_synced\x18\x03 \x01(\x03R\vbytesSynced\"\xe6\x03\n" +
 	"\x0fMetricsSnapshot\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12%\n" +
 	"\x0etimestamp_unix\x18\x02 \x01(\x03R\rtimestampUnix\x12$\n" +
@@ -2328,15 +2732,21 @@ const file_spore_proto_rawDesc = "" +
 	"\x10memory_rss_bytes\x18\x06 \x01(\x03R\x0ememoryRssBytes\x12\x1e\n" +
 	"\n" +
 	"goroutines\x18\a \x01(\x03R\n" +
-	"goroutines\x12#\n" +
-	"\rmembers_alive\x18\b \x01(\x03R\fmembersAlive\x12'\n" +
-	"\x0fmembers_suspect\x18\t \x01(\x03R\x0emembersSuspect\x12!\n" +
-	"\fmembers_dead\x18\n" +
-	" \x01(\x03R\vmembersDead\x12/\n" +
+	"goroutines\x12/\n" +
 	"\bcommands\x18\v \x01(\v2\x13.spore.CommandStatsR\bcommands\x12-\n" +
 	"\astorage\x18\f \x01(\v2\x13.spore.StorageStatsR\astorage\x127\n" +
 	"\vmerkle_sync\x18\r \x01(\v2\x16.spore.MerkleSyncStatsR\n" +
-	"merkleSync\"\xb9\x01\n" +
+	"merkleSync\x12:\n" +
+	"\flink_journal\x18\x0e \x03(\v2\x17.spore.LinkJournalEntryR\vlinkJournalJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"J\x04\b\n" +
+	"\x10\v\"\xa1\x01\n" +
+	"\x10LinkJournalEntry\x12\x10\n" +
+	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12\x19\n" +
+	"\btime_utc\x18\x02 \x01(\tR\atimeUtc\x12&\n" +
+	"\x05event\x18\x03 \x01(\x0e2\x10.spore.LinkEventR\x05event\x12 \n" +
+	"\fpeer_node_id\x18\x04 \x01(\tR\n" +
+	"peerNodeId\x12\x16\n" +
+	"\x06detail\x18\x05 \x01(\tR\x06detail\"\xb9\x01\n" +
 	"\vNornMessage\x12$\n" +
 	"\x05ready\x18\x01 \x01(\v2\f.spore.ReadyH\x00R\x05ready\x12$\n" +
 	"\x05pause\x18\x02 \x01(\v2\f.spore.PauseH\x00R\x05pause\x12*\n" +
@@ -2366,20 +2776,25 @@ const file_spore_proto_rawDesc = "" +
 	"\x06DOCKER\x10\x01*!\n" +
 	"\bDataType\x12\b\n" +
 	"\x04FILE\x10\x00\x12\v\n" +
-	"\aCOMMAND\x10\x01*0\n" +
-	"\fMemberStatus\x12\t\n" +
-	"\x05ALIVE\x10\x00\x12\v\n" +
-	"\aSUSPECT\x10\x01\x12\b\n" +
-	"\x04DEAD\x10\x02*!\n" +
+	"\aCOMMAND\x10\x01*!\n" +
 	"\bTreeKind\x12\b\n" +
 	"\x04DATA\x10\x00\x12\v\n" +
-	"\aMETRICS\x10\x012\x94\x04\n" +
+	"\aMETRICS\x10\x01*P\n" +
+	"\tLinkEvent\x12\f\n" +
+	"\bLINK_ADD\x10\x00\x12\x0f\n" +
+	"\vLINK_REMOVE\x10\x01\x12\r\n" +
+	"\tTOMBSTONE\x10\x02\x12\x15\n" +
+	"\x11TOMBSTONE_REMOVED\x10\x032\x84\x05\n" +
 	"\vNodeService\x128\n" +
 	"\n" +
 	"SubmitData\x12\x18.spore.SubmitDataRequest\x1a\x10.spore.SubmitAck\x12?\n" +
 	"\x0fSubmitTerminate\x12\x17.spore.TerminateRequest\x1a\x13.spore.TerminateAck\x12/\n" +
-	"\x04Ping\x12\x12.spore.PingRequest\x1a\x13.spore.PingResponse\x12G\n" +
-	"\fPingIndirect\x12\x1a.spore.IndirectPingRequest\x1a\x1b.spore.IndirectPingResponse\x12;\n" +
+	"\x04Ping\x12\x12.spore.PingRequest\x1a\x13.spore.PingResponse\x12;\n" +
+	"\bBefriend\x12\x16.spore.BefriendRequest\x1a\x17.spore.BefriendResponse\x12<\n" +
+	"\n" +
+	"Disconnect\x12\x18.spore.DisconnectRequest\x1a\x14.spore.DisconnectAck\x12<\n" +
+	"\n" +
+	"PushLeaves\x12\x18.spore.PushLeavesRequest\x1a\x14.spore.PushLeavesAck\x12;\n" +
 	"\vGossipRound\x12\x15.spore.GossipExchange\x1a\x15.spore.GossipExchange\x12M\n" +
 	"\x0eMerkleChildren\x12\x1c.spore.MerkleChildrenRequest\x1a\x1d.spore.MerkleChildrenResponse\x12A\n" +
 	"\n" +
@@ -2402,12 +2817,12 @@ func file_spore_proto_rawDescGZIP() []byte {
 }
 
 var file_spore_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_spore_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_spore_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_spore_proto_goTypes = []any{
 	(SpawnMode)(0),                 // 0: spore.SpawnMode
 	(DataType)(0),                  // 1: spore.DataType
-	(MemberStatus)(0),              // 2: spore.MemberStatus
-	(TreeKind)(0),                  // 3: spore.TreeKind
+	(TreeKind)(0),                  // 2: spore.TreeKind
+	(LinkEvent)(0),                 // 3: spore.LinkEvent
 	(*SpawnRules)(nil),             // 4: spore.SpawnRules
 	(*Genesis)(nil),                // 5: spore.Genesis
 	(*Command)(nil),                // 6: spore.Command
@@ -2416,79 +2831,94 @@ var file_spore_proto_goTypes = []any{
 	(*StoredObject)(nil),           // 9: spore.StoredObject
 	(*TerminateRequest)(nil),       // 10: spore.TerminateRequest
 	(*TerminateAck)(nil),           // 11: spore.TerminateAck
-	(*MemberState)(nil),            // 12: spore.MemberState
-	(*PingRequest)(nil),            // 13: spore.PingRequest
-	(*PingResponse)(nil),           // 14: spore.PingResponse
-	(*IndirectPingRequest)(nil),    // 15: spore.IndirectPingRequest
-	(*IndirectPingResponse)(nil),   // 16: spore.IndirectPingResponse
-	(*GossipExchange)(nil),         // 17: spore.GossipExchange
-	(*MerklePath)(nil),             // 18: spore.MerklePath
-	(*MerkleChildrenRequest)(nil),  // 19: spore.MerkleChildrenRequest
-	(*MerkleNodeHashes)(nil),       // 20: spore.MerkleNodeHashes
-	(*MerkleChildrenResponse)(nil), // 21: spore.MerkleChildrenResponse
-	(*MerkleLeafRequest)(nil),      // 22: spore.MerkleLeafRequest
-	(*MerkleLeafGroup)(nil),        // 23: spore.MerkleLeafGroup
-	(*MerkleLeafResponse)(nil),     // 24: spore.MerkleLeafResponse
-	(*GetObjectsRequest)(nil),      // 25: spore.GetObjectsRequest
-	(*GetObjectsResponse)(nil),     // 26: spore.GetObjectsResponse
-	(*CommandStats)(nil),           // 27: spore.CommandStats
-	(*StorageStats)(nil),           // 28: spore.StorageStats
-	(*MerkleSyncStats)(nil),        // 29: spore.MerkleSyncStats
-	(*MetricsSnapshot)(nil),        // 30: spore.MetricsSnapshot
-	(*NornMessage)(nil),            // 31: spore.NornMessage
-	(*Ready)(nil),                  // 32: spore.Ready
-	(*Pause)(nil),                  // 33: spore.Pause
-	(*Confirm)(nil),                // 34: spore.Confirm
-	(*Decline)(nil),                // 35: spore.Decline
-	(*BiomeMessage)(nil),           // 36: spore.BiomeMessage
-	(*Offer)(nil),                  // 37: spore.Offer
+	(*LeafBody)(nil),               // 12: spore.LeafBody
+	(*Leaf)(nil),                   // 13: spore.Leaf
+	(*PushLeavesRequest)(nil),      // 14: spore.PushLeavesRequest
+	(*PushLeavesAck)(nil),          // 15: spore.PushLeavesAck
+	(*PingRequest)(nil),            // 16: spore.PingRequest
+	(*PingResponse)(nil),           // 17: spore.PingResponse
+	(*BefriendRequest)(nil),        // 18: spore.BefriendRequest
+	(*BefriendResponse)(nil),       // 19: spore.BefriendResponse
+	(*DisconnectRequest)(nil),      // 20: spore.DisconnectRequest
+	(*DisconnectAck)(nil),          // 21: spore.DisconnectAck
+	(*GossipExchange)(nil),         // 22: spore.GossipExchange
+	(*MerklePath)(nil),             // 23: spore.MerklePath
+	(*MerkleChildrenRequest)(nil),  // 24: spore.MerkleChildrenRequest
+	(*MerkleNodeHashes)(nil),       // 25: spore.MerkleNodeHashes
+	(*MerkleChildrenResponse)(nil), // 26: spore.MerkleChildrenResponse
+	(*MerkleLeafRequest)(nil),      // 27: spore.MerkleLeafRequest
+	(*MerkleLeafGroup)(nil),        // 28: spore.MerkleLeafGroup
+	(*MerkleLeafResponse)(nil),     // 29: spore.MerkleLeafResponse
+	(*GetObjectsRequest)(nil),      // 30: spore.GetObjectsRequest
+	(*GetObjectsResponse)(nil),     // 31: spore.GetObjectsResponse
+	(*CommandStats)(nil),           // 32: spore.CommandStats
+	(*StorageStats)(nil),           // 33: spore.StorageStats
+	(*MerkleSyncStats)(nil),        // 34: spore.MerkleSyncStats
+	(*MetricsSnapshot)(nil),        // 35: spore.MetricsSnapshot
+	(*LinkJournalEntry)(nil),       // 36: spore.LinkJournalEntry
+	(*NornMessage)(nil),            // 37: spore.NornMessage
+	(*Ready)(nil),                  // 38: spore.Ready
+	(*Pause)(nil),                  // 39: spore.Pause
+	(*Confirm)(nil),                // 40: spore.Confirm
+	(*Decline)(nil),                // 41: spore.Decline
+	(*BiomeMessage)(nil),           // 42: spore.BiomeMessage
+	(*Offer)(nil),                  // 43: spore.Offer
+	nil,                            // 44: spore.GossipExchange.GraphVersionsEntry
 }
 var file_spore_proto_depIdxs = []int32{
 	0,  // 0: spore.SpawnRules.spawn_mode:type_name -> spore.SpawnMode
 	4,  // 1: spore.Genesis.spawn_rules:type_name -> spore.SpawnRules
 	1,  // 2: spore.SubmitDataRequest.type:type_name -> spore.DataType
 	1,  // 3: spore.StoredObject.type:type_name -> spore.DataType
-	2,  // 4: spore.MemberState.status:type_name -> spore.MemberStatus
-	12, // 5: spore.PingRequest.piggyback:type_name -> spore.MemberState
-	12, // 6: spore.PingResponse.piggyback:type_name -> spore.MemberState
-	3,  // 7: spore.MerkleChildrenRequest.tree:type_name -> spore.TreeKind
-	18, // 8: spore.MerkleChildrenRequest.paths:type_name -> spore.MerklePath
-	20, // 9: spore.MerkleChildrenResponse.nodes:type_name -> spore.MerkleNodeHashes
-	3,  // 10: spore.MerkleLeafRequest.tree:type_name -> spore.TreeKind
-	23, // 11: spore.MerkleLeafResponse.groups:type_name -> spore.MerkleLeafGroup
-	3,  // 12: spore.GetObjectsRequest.tree:type_name -> spore.TreeKind
-	9,  // 13: spore.GetObjectsResponse.objects:type_name -> spore.StoredObject
-	27, // 14: spore.MetricsSnapshot.commands:type_name -> spore.CommandStats
-	28, // 15: spore.MetricsSnapshot.storage:type_name -> spore.StorageStats
-	29, // 16: spore.MetricsSnapshot.merkle_sync:type_name -> spore.MerkleSyncStats
-	32, // 17: spore.NornMessage.ready:type_name -> spore.Ready
-	33, // 18: spore.NornMessage.pause:type_name -> spore.Pause
-	34, // 19: spore.NornMessage.confirm:type_name -> spore.Confirm
-	35, // 20: spore.NornMessage.decline:type_name -> spore.Decline
-	37, // 21: spore.BiomeMessage.offer:type_name -> spore.Offer
-	7,  // 22: spore.NodeService.SubmitData:input_type -> spore.SubmitDataRequest
-	10, // 23: spore.NodeService.SubmitTerminate:input_type -> spore.TerminateRequest
-	13, // 24: spore.NodeService.Ping:input_type -> spore.PingRequest
-	15, // 25: spore.NodeService.PingIndirect:input_type -> spore.IndirectPingRequest
-	17, // 26: spore.NodeService.GossipRound:input_type -> spore.GossipExchange
-	19, // 27: spore.NodeService.MerkleChildren:input_type -> spore.MerkleChildrenRequest
-	22, // 28: spore.NodeService.MerkleLeaf:input_type -> spore.MerkleLeafRequest
-	25, // 29: spore.NodeService.GetObjects:input_type -> spore.GetObjectsRequest
-	31, // 30: spore.Spawn.Queue:input_type -> spore.NornMessage
-	8,  // 31: spore.NodeService.SubmitData:output_type -> spore.SubmitAck
-	11, // 32: spore.NodeService.SubmitTerminate:output_type -> spore.TerminateAck
-	14, // 33: spore.NodeService.Ping:output_type -> spore.PingResponse
-	16, // 34: spore.NodeService.PingIndirect:output_type -> spore.IndirectPingResponse
-	17, // 35: spore.NodeService.GossipRound:output_type -> spore.GossipExchange
-	21, // 36: spore.NodeService.MerkleChildren:output_type -> spore.MerkleChildrenResponse
-	24, // 37: spore.NodeService.MerkleLeaf:output_type -> spore.MerkleLeafResponse
-	26, // 38: spore.NodeService.GetObjects:output_type -> spore.GetObjectsResponse
-	36, // 39: spore.Spawn.Queue:output_type -> spore.BiomeMessage
-	31, // [31:40] is the sub-list for method output_type
-	22, // [22:31] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	12, // 4: spore.Leaf.body:type_name -> spore.LeafBody
+	13, // 5: spore.PushLeavesRequest.leaves:type_name -> spore.Leaf
+	13, // 6: spore.BefriendRequest.sender_leaf:type_name -> spore.Leaf
+	44, // 7: spore.GossipExchange.graph_versions:type_name -> spore.GossipExchange.GraphVersionsEntry
+	13, // 8: spore.GossipExchange.graph_leaves:type_name -> spore.Leaf
+	2,  // 9: spore.MerkleChildrenRequest.tree:type_name -> spore.TreeKind
+	23, // 10: spore.MerkleChildrenRequest.paths:type_name -> spore.MerklePath
+	25, // 11: spore.MerkleChildrenResponse.nodes:type_name -> spore.MerkleNodeHashes
+	2,  // 12: spore.MerkleLeafRequest.tree:type_name -> spore.TreeKind
+	28, // 13: spore.MerkleLeafResponse.groups:type_name -> spore.MerkleLeafGroup
+	2,  // 14: spore.GetObjectsRequest.tree:type_name -> spore.TreeKind
+	9,  // 15: spore.GetObjectsResponse.objects:type_name -> spore.StoredObject
+	32, // 16: spore.MetricsSnapshot.commands:type_name -> spore.CommandStats
+	33, // 17: spore.MetricsSnapshot.storage:type_name -> spore.StorageStats
+	34, // 18: spore.MetricsSnapshot.merkle_sync:type_name -> spore.MerkleSyncStats
+	36, // 19: spore.MetricsSnapshot.link_journal:type_name -> spore.LinkJournalEntry
+	3,  // 20: spore.LinkJournalEntry.event:type_name -> spore.LinkEvent
+	38, // 21: spore.NornMessage.ready:type_name -> spore.Ready
+	39, // 22: spore.NornMessage.pause:type_name -> spore.Pause
+	40, // 23: spore.NornMessage.confirm:type_name -> spore.Confirm
+	41, // 24: spore.NornMessage.decline:type_name -> spore.Decline
+	43, // 25: spore.BiomeMessage.offer:type_name -> spore.Offer
+	7,  // 26: spore.NodeService.SubmitData:input_type -> spore.SubmitDataRequest
+	10, // 27: spore.NodeService.SubmitTerminate:input_type -> spore.TerminateRequest
+	16, // 28: spore.NodeService.Ping:input_type -> spore.PingRequest
+	18, // 29: spore.NodeService.Befriend:input_type -> spore.BefriendRequest
+	20, // 30: spore.NodeService.Disconnect:input_type -> spore.DisconnectRequest
+	14, // 31: spore.NodeService.PushLeaves:input_type -> spore.PushLeavesRequest
+	22, // 32: spore.NodeService.GossipRound:input_type -> spore.GossipExchange
+	24, // 33: spore.NodeService.MerkleChildren:input_type -> spore.MerkleChildrenRequest
+	27, // 34: spore.NodeService.MerkleLeaf:input_type -> spore.MerkleLeafRequest
+	30, // 35: spore.NodeService.GetObjects:input_type -> spore.GetObjectsRequest
+	37, // 36: spore.Spawn.Queue:input_type -> spore.NornMessage
+	8,  // 37: spore.NodeService.SubmitData:output_type -> spore.SubmitAck
+	11, // 38: spore.NodeService.SubmitTerminate:output_type -> spore.TerminateAck
+	17, // 39: spore.NodeService.Ping:output_type -> spore.PingResponse
+	19, // 40: spore.NodeService.Befriend:output_type -> spore.BefriendResponse
+	21, // 41: spore.NodeService.Disconnect:output_type -> spore.DisconnectAck
+	15, // 42: spore.NodeService.PushLeaves:output_type -> spore.PushLeavesAck
+	22, // 43: spore.NodeService.GossipRound:output_type -> spore.GossipExchange
+	26, // 44: spore.NodeService.MerkleChildren:output_type -> spore.MerkleChildrenResponse
+	29, // 45: spore.NodeService.MerkleLeaf:output_type -> spore.MerkleLeafResponse
+	31, // 46: spore.NodeService.GetObjects:output_type -> spore.GetObjectsResponse
+	42, // 47: spore.Spawn.Queue:output_type -> spore.BiomeMessage
+	37, // [37:48] is the sub-list for method output_type
+	26, // [26:37] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_spore_proto_init() }
@@ -2496,13 +2926,13 @@ func file_spore_proto_init() {
 	if File_spore_proto != nil {
 		return
 	}
-	file_spore_proto_msgTypes[27].OneofWrappers = []any{
+	file_spore_proto_msgTypes[33].OneofWrappers = []any{
 		(*NornMessage_Ready)(nil),
 		(*NornMessage_Pause)(nil),
 		(*NornMessage_Confirm)(nil),
 		(*NornMessage_Decline)(nil),
 	}
-	file_spore_proto_msgTypes[32].OneofWrappers = []any{
+	file_spore_proto_msgTypes[38].OneofWrappers = []any{
 		(*BiomeMessage_Offer)(nil),
 	}
 	type x struct{}
@@ -2511,7 +2941,7 @@ func file_spore_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_spore_proto_rawDesc), len(file_spore_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   34,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

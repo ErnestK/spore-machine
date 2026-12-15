@@ -2,9 +2,12 @@
 // tree from one known node, decrypts snapshots, and exposes/exports them.
 //
 //	watch             pull every 3 minutes and serve Prometheus metrics
-//	collect           pull once into an empty database, write sporeprint.csv, exit (sporebiome runs it)
-//	export-sporeprint write sporeprint.csv from an existing database
-//	render-video      render a growth GIF from sporeprint.csv
+//	collect           pull once into an empty database, write sporeprint.csv (+ gaps.txt) and metrics.csv, exit (sporebiome runs it)
+//	export-sporeprint write sporeprint.csv (+ gaps.txt) and metrics.csv from an existing database
+//
+// sporeprint.csv is the event feed time_utc,event,node_id,peer_id,detail;
+// gaps.txt next to it lists holes in node journals and exists only when
+// there are any.
 package main
 
 import (
@@ -33,15 +36,13 @@ func main() {
 		collectCmd(os.Args[2:])
 	case "export-sporeprint":
 		exportSporeprintCmd(os.Args[2:])
-	case "render-video":
-		renderVideoCmd(os.Args[2:])
 	default:
 		usage()
 	}
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: chronicle <watch|collect|export-sporeprint|render-video> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: chronicle <watch|collect|export-sporeprint> [flags]")
 	os.Exit(1)
 }
 
@@ -106,16 +107,16 @@ func watchCmd(args []string) {
 	}
 }
 
-// collectCmd is the one-shot mode for sporebiome
-// (structure/d2/5.1_sporebiome.md, "Chronicle в прогоне"): one pull from the
-// node in the settings, then sporeprint.csv, then exit. A node that does not
-// answer within --contact-timeout makes it exit with an error, so the biome
-// can try another node.
+// collectCmd is the one-shot mode for sporebiome: one pull from the node in
+// the settings, then sporeprint.csv and metrics.csv, then exit. A node that
+// does not answer within --contact-timeout makes it exit with an error, so
+// the biome can try another node.
 func collectCmd(args []string) {
 	fs := flag.NewFlagSet("collect", flag.ExitOnError)
 	settingsPath := fs.String("settings", "chronicle-settings.yaml", "path to chronicle-settings.yaml")
 	dbPath := fs.String("db", "chronicle.db", "path to Chronicle's own bbolt file")
 	out := fs.String("out", "sporeprint.csv", "output CSV path")
+	metricsOut := fs.String("metrics-out", "metrics.csv", "output path of the per-snapshot metrics CSV")
 	contactTimeout := fs.Duration("contact-timeout", 2*time.Second, "how long to wait for the node's first answer")
 	fs.Parse(args)
 
@@ -141,7 +142,7 @@ func collectCmd(args []string) {
 		log.Fatalf("chronicle: pull from %s failed: %v", settings.NodeAddress, err)
 	}
 	log.Printf("chronicle: fetched %d metrics object(s) from %s", fetched, settings.NodeAddress)
-	writeSporeprint(store, pub, priv, *out)
+	writeSporeprint(store, pub, priv, *out, *metricsOut)
 }
 
 func exportSporeprintCmd(args []string) {
@@ -149,6 +150,7 @@ func exportSporeprintCmd(args []string) {
 	settingsPath := fs.String("settings", "chronicle-settings.yaml", "path to chronicle-settings.yaml")
 	dbPath := fs.String("db", "chronicle.db", "path to Chronicle's own bbolt file")
 	out := fs.String("out", "sporeprint.csv", "output CSV path")
+	metricsOut := fs.String("metrics-out", "metrics.csv", "output path of the per-snapshot metrics CSV")
 	fs.Parse(args)
 
 	settings, err := chronicle.LoadSettings(*settingsPath)
@@ -164,10 +166,10 @@ func exportSporeprintCmd(args []string) {
 		log.Fatalf("chronicle: open storage: %v", err)
 	}
 	defer store.Close()
-	writeSporeprint(store, pub, priv, *out)
+	writeSporeprint(store, pub, priv, *out, *metricsOut)
 }
 
-func writeSporeprint(store *storage.Store, pub, priv [32]byte, out string) {
+func writeSporeprint(store *storage.Store, pub, priv [32]byte, out, metricsOut string) {
 	snapshots, err := chronicle.ReadSnapshots(store, pub, priv)
 	if err != nil {
 		store.Close()
@@ -177,17 +179,9 @@ func writeSporeprint(store *storage.Store, pub, priv [32]byte, out string) {
 		store.Close()
 		log.Fatalf("chronicle: %v", err)
 	}
-	log.Printf("chronicle: wrote %s (%d snapshot(s))", out, len(snapshots))
-}
-
-func renderVideoCmd(args []string) {
-	fs := flag.NewFlagSet("render-video", flag.ExitOnError)
-	csvPath := fs.String("csv", "sporeprint.csv", "input sporeprint CSV")
-	out := fs.String("out", "growth.gif", "output GIF path")
-	fs.Parse(args)
-
-	if err := chronicle.RenderGrowthVideo(*csvPath, *out); err != nil {
+	if err := chronicle.WriteMetricsCSV(snapshots, metricsOut); err != nil {
+		store.Close()
 		log.Fatalf("chronicle: %v", err)
 	}
-	log.Printf("chronicle: wrote %s", *out)
+	log.Printf("chronicle: wrote %s and %s (%d snapshot(s))", out, metricsOut, len(snapshots))
 }

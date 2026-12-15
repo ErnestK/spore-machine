@@ -1,7 +1,6 @@
 // Package collect runs one Chronicle collection for sporebiome: a container
 // of its own, one pull from one live node, the files go into the run's
-// directory, the container is removed (structure/d2/5.1_sporebiome.md,
-// "Chronicle в прогоне").
+// directory, the container is removed.
 package collect
 
 import (
@@ -34,7 +33,11 @@ const (
 )
 
 // Files taken out of the Chronicle container after a successful collection.
-var Files = []string{"chronicle.db", "sporeprint.csv", "chronicle.log"}
+var Files = []string{"chronicle.db", "sporeprint.csv", "metrics.csv", "chronicle.log"}
+
+// OptionalFiles are taken when present: gaps.txt exists only when some
+// journal seq numbers are missing.
+var OptionalFiles = []string{"gaps.txt"}
 
 // Docker is what a collection needs from dockerctl.
 type Docker interface {
@@ -54,7 +57,7 @@ type Collector struct {
 	Networks []string // the common network and every zone network, so a cut does not cut Chronicle
 	Binary   []byte   // the Chronicle binary built for the containers (Linux)
 	NodePort int
-	RunDir   string // experiments/<start>_<scenario>/
+	RunDir   string // <results>/<start>_<scenario>/
 
 	// Base64 metrics encryption key pair, written into chronicle-settings.yaml.
 	MetricsPublicKey  string
@@ -131,7 +134,13 @@ func (c *Collector) collect(parent context.Context, label, out string, nodes []s
 		}
 		script := fmt.Sprintf("exec ./chronicle collect --contact-timeout %s >> chronicle.log 2>&1", nodeTimeout)
 		if err = c.Docker.Exec(ctx, name, workdir, []string{"sh", "-c", script}); err == nil {
-			return c.fetch(ctx, name, out, Files)
+			if err := c.fetch(ctx, name, out, Files); err != nil {
+				return err
+			}
+			for _, f := range OptionalFiles {
+				_ = c.fetch(ctx, name, out, []string{f})
+			}
+			return nil
 		}
 	}
 	// Best effort: the log tells why the nodes did not answer.

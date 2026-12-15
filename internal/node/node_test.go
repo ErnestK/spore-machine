@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"crypto/ed25519"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -114,13 +115,17 @@ func TestRunSupervisedDoesNotRestartOrGiveUpAfterCancel(t *testing.T) {
 }
 
 // TestNodeStartsAndAnswersPing is a smoke test: New+Run actually listens and
-// answers a real gRPC call, then Shutdown stops it cleanly.
+// answers a real gRPC call with a Ping signed by its own key, then
+// Shutdown stops it cleanly.
 func TestNodeStartsAndAnswersPing(t *testing.T) {
+	key := testKey(t)
 	cfg := Config{
-		Genesis: &sporepb.Genesis{},
-		Host:    "127.0.0.1",
-		Port:    0,
-		DBPath:  filepath.Join(t.TempDir(), "smoke.db"),
+		Genesis:    &sporepb.Genesis{},
+		Identity:   "smoke",
+		PrivateKey: key,
+		Host:       "127.0.0.1",
+		Port:       0,
+		DBPath:     filepath.Join(t.TempDir(), "smoke.db"),
 	}
 	n, err := New(cfg, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
@@ -139,12 +144,18 @@ func TestNodeStartsAndAnswersPing(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	resp, err := client.Ping(ctx, &sporepb.PingRequest{FromAddress: "test-probe"})
+	resp, err := client.Ping(ctx, &sporepb.PingRequest{FromNodeId: "test-probe"})
 	if err != nil {
 		t.Fatalf("Ping() error = %v, want the freshly-started node to answer", err)
 	}
 	if resp == nil {
 		t.Fatal("Ping() returned a nil response")
+	}
+	if resp.GetIsNeighbour() {
+		t.Error("Ping() from a stranger answered is_neighbour = true")
+	}
+	if !ed25519.Verify(key.Public().(ed25519.PublicKey), []byte("ping|test-probe|false"), resp.GetSignature()) {
+		t.Error("Ping() signature does not verify with the node's public key")
 	}
 
 	n.Shutdown()
@@ -159,7 +170,7 @@ func TestNodeStartsAndAnswersPing(t *testing.T) {
 }
 
 func TestNewAdvertisesTheConfiguredAddress(t *testing.T) {
-	cfg := Config{Genesis: &sporepb.Genesis{}, Identity: "n1", Host: "127.0.0.1", Port: 0, DBPath: filepath.Join(t.TempDir(), "db"), Advertise: "machine-7:7000"}
+	cfg := Config{Genesis: &sporepb.Genesis{}, Identity: "n1", PrivateKey: testKey(t), Host: "127.0.0.1", Port: 0, DBPath: filepath.Join(t.TempDir(), "db"), Advertise: "machine-7:7000"}
 	n, err := New(cfg, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
 		t.Fatalf("New() error: %v", err)
@@ -172,7 +183,7 @@ func TestNewAdvertisesTheConfiguredAddress(t *testing.T) {
 }
 
 func TestNewWithoutAdvertiseUsesTheListenAddress(t *testing.T) {
-	cfg := Config{Genesis: &sporepb.Genesis{}, Identity: "n2", Host: "127.0.0.1", Port: 0, DBPath: filepath.Join(t.TempDir(), "db")}
+	cfg := Config{Genesis: &sporepb.Genesis{}, Identity: "n2", PrivateKey: testKey(t), Host: "127.0.0.1", Port: 0, DBPath: filepath.Join(t.TempDir(), "db")}
 	n, err := New(cfg, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
 		t.Fatalf("New() error: %v", err)
@@ -181,5 +192,22 @@ func TestNewWithoutAdvertiseUsesTheListenAddress(t *testing.T) {
 	defer n.Shutdown()
 	if got := n.Address(); !strings.HasPrefix(got, "127.0.0.1:") {
 		t.Errorf("Address() = %q, want the listen address 127.0.0.1:<port>", got)
+	}
+}
+
+func testKey(t *testing.T) ed25519.PrivateKey {
+	t.Helper()
+	_, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return priv
+}
+
+// Without node.key the node does not start.
+func TestNewRefusesWithoutPrivateKey(t *testing.T) {
+	cfg := Config{Genesis: &sporepb.Genesis{}, Identity: "nokey", Host: "127.0.0.1", DBPath: filepath.Join(t.TempDir(), "db")}
+	if _, err := New(cfg, time.Now().UTC().Format(time.RFC3339)); err == nil {
+		t.Fatal("New() without a private key succeeded, want an error")
 	}
 }

@@ -13,6 +13,8 @@
 *.db-journal
 *.gif
 *.mp4
+# Node directories with private keys (primogenitor start / norn in PROCESS mode)
+spore/
 
 # Node.js dependencies of tools/growth-viz (restored with `npm install`)
 node_modules/

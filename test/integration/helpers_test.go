@@ -53,23 +53,36 @@ func newGenesis(t *testing.T, owner testOwner, networkID string) (*sporepb.Genes
 	return g, *metricsPub, *metricsPriv
 }
 
-// spinNode starts a real node.Node in the background and registers its
-// shutdown as test cleanup. seeds are addresses this node treats as ALIVE
-// from the start (matches membership.New's seed-contact behavior).
-func spinNode(t *testing.T, genesis *sporepb.Genesis, identity string, seeds []string) *node.Node {
+// spinNode starts a real node.Node in the background and registers its shutdown
+// as test cleanup. With a parent it is born the way norn does it: the parent
+// records the child's birth leaf, the child gets the parent's leaf and starts
+// with the parent as its only neighbour, and the parent adds the child as on
+// SpawnCompleted.
+func spinNode(t *testing.T, genesis *sporepb.Genesis, identity string, parent *node.Node) *node.Node {
 	t.Helper()
-	dbPath := filepath.Join(t.TempDir(), identity+".db")
-	n, err := node.New(node.Config{
-		Genesis:      genesis,
-		Identity:     identity,
-		Generation:   0,
-		SeedContacts: seeds,
-		Host:         "127.0.0.1",
-		Port:         0,
-		DBPath:       dbPath,
-	}, time.Now().UTC().Format(time.RFC3339))
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatalf("generate node key: %v", err)
+	}
+	cfg := node.Config{
+		Genesis:    genesis,
+		Identity:   identity,
+		PrivateKey: priv,
+		Host:       "127.0.0.1",
+		Port:       0,
+		DBPath:     filepath.Join(t.TempDir(), identity+".db"),
+	}
+	if parent != nil {
+		cfg.ParentID = parent.Identity()
+		cfg.ParentLeaf = parent.Graph().OwnLeaf()
+	}
+	n, err := node.New(cfg, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
 		t.Fatalf("node.New(%s): %v", identity, err)
+	}
+	if parent != nil {
+		parent.Graph().AddBirthLeaf(identity, n.Address(), priv.Public().(ed25519.PublicKey))
+		parent.AddChildForTest(identity, n.Address())
 	}
 	go func() {
 		_ = n.Run() // returns once Shutdown() stops the gRPC server; error is expected then

@@ -16,12 +16,12 @@ import (
 	"sporemachine/internal/storage"
 )
 
-// --- Scenario 1: invalid signature on SubmitData is dropped at intake ---
+// An invalid signature on SubmitData is dropped at intake.
 //
-// The same ingest() gate handles SubmitData and objects pulled during a
-// Merkle walk (see gossipsync.go doc comment), so exercising it via the
-// direct SubmitData RPC also covers the "or relayed" half of the scenario
-// without needing a slow real gossip round.
+// SubmitData and objects pulled during a Merkle walk share the same
+// validation (hash and owner signature) in gossipsync, so exercising it via
+// the direct SubmitData RPC also covers relayed objects without needing a
+// slow real gossip round.
 func TestSubmitData_InvalidSignature_Dropped(t *testing.T) {
 	keys := genKeys(t)
 	genesis := genesisWith("net-sec-sig", keys.ownerPub, keys.metricsPub)
@@ -56,8 +56,8 @@ func TestSubmitData_InvalidSignature_Dropped(t *testing.T) {
 	}
 }
 
-// --- Scenario 2: content whose hash doesn't match the claimed object_id is
-// dropped even during peer relay ---
+// Content whose hash doesn't match the claimed object_id is dropped even
+// during peer relay.
 //
 // SubmitDataRequest carries no separate object_id claim (the node always
 // recomputes hash(content) itself for that path), so this mismatch can only
@@ -73,7 +73,8 @@ func TestMerkleSync_ContentHashMismatch_Dropped(t *testing.T) {
 	peer := newLyingPeer(t, fakeID, fakeContent)
 	defer peer.stop()
 
-	n, addr := startNode(t, genesis, "victim", []string{peer.addr})
+	n, addr := startNode(t, genesis, "victim", nil)
+	n.AddChildForTest("liar", peer.addr) // the lying peer is an active neighbour
 	client, conn := dialReady(t, addr)
 	defer conn.Close()
 
@@ -91,14 +92,18 @@ func TestMerkleSync_ContentHashMismatch_Dropped(t *testing.T) {
 	}
 }
 
-// --- Scenario 3: a node's physically-stored data is fully plaintext-readable
-// (SRS 002's threat model — captured node = fully open, not a bug) ---
+// A node's physically-stored data is fully plaintext-readable. This is the
+// intended threat model: a captured node is fully open, and that is not a bug.
 func TestCapturedNode_StorageIsPlaintextReadable(t *testing.T) {
 	keys := genKeys(t)
 	genesis := genesisWith("net-sec-capture", keys.ownerPub, keys.metricsPub)
 	dbPath := filepath.Join(t.TempDir(), "captured.db")
 
-	n, err := node.New(node.Config{Genesis: genesis, Identity: "captured", Host: "127.0.0.1", Port: 0, DBPath: dbPath}, time.Now().UTC().Format(time.RFC3339))
+	_, nodePriv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := node.New(node.Config{Genesis: genesis, Identity: "captured", PrivateKey: nodePriv, Host: "127.0.0.1", Port: 0, DBPath: dbPath}, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
 		t.Fatalf("node.New: %v", err)
 	}
@@ -140,9 +145,9 @@ func TestCapturedNode_StorageIsPlaintextReadable(t *testing.T) {
 	}
 }
 
-// --- Scenario 4: a captured node has no owner private key anywhere, so an
-// attacker who only scraped it cannot get a forged command accepted by any
-// other, uncaptured node ---
+// A captured node has no owner private key anywhere, so an attacker who only
+// scraped it cannot get a forged command accepted by any other, uncaptured
+// node.
 func TestCapturedNode_CannotForgeCommandAcceptedElsewhere(t *testing.T) {
 	keys := genKeys(t)
 	genesis := genesisWith("net-sec-forge", keys.ownerPub, keys.metricsPub)
@@ -151,7 +156,7 @@ func TestCapturedNode_CannotForgeCommandAcceptedElsewhere(t *testing.T) {
 	defer conn.Close()
 
 	// "Attacker" only has what's physically on a captured node: no
-	// owner_private_key exists anywhere on disk (SRS 001/002) — the best they
+	// owner private key is ever stored on a node — the best they
 	// can do is sign with a key of their own.
 	_, attackerPriv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -171,25 +176,23 @@ func TestCapturedNode_CannotForgeCommandAcceptedElsewhere(t *testing.T) {
 	}
 }
 
-// --- Scenario 5: an ordinary node cannot decrypt another node's metrics
-// snapshot without the metrics private key ---
+// An ordinary node cannot decrypt another node's metrics snapshot without the
+// metrics private key.
 func TestOrdinaryNode_CannotDecryptOthersMetrics(t *testing.T) {
 	keys := genKeys(t)
 	genesis := genesisWith("net-sec-metrics", keys.ownerPub, keys.metricsPub)
 
-	nodeA, addrA := startNode(t, genesis, "a", nil)
-	nodeB, addrB := startNode(t, genesis, "b", []string{addrA})
+	nodeA, _ := startNode(t, genesis, "a", nil)
+	nodeB, addrB := startNode(t, genesis, "b", nodeA)
 
 	nodeA.TriggerMetricsCycle()
 	ids := nodeA.TestAllMetricsObjectIDs()
 	if len(ids) == 0 {
 		t.Fatal("setup: node A produced no metrics snapshot")
 	}
-	// B is the one seeded with A's address, so B is the side whose membership
-	// actually knows a peer to talk to; the initiator of a round pulls
-	// whatever it's missing from the peer it compares against (see
-	// gossipsync.exchangeWith), so triggering it on B is what pulls A's
-	// snapshot into B, not the other way around.
+	// The initiator of a round pulls whatever it's missing from the peer it
+	// compares against (see gossipsync.exchangeWith), so triggering it on B
+	// is what pulls A's snapshot into B, not the other way around.
 	nodeB.TriggerGossipRound()
 
 	clientB, connB := dialReady(t, addrB)
@@ -209,8 +212,8 @@ func TestOrdinaryNode_CannotDecryptOthersMetrics(t *testing.T) {
 	}
 }
 
-// --- Scenario 6: a captured node exposes at most its current collection
-// window, never a persisted plaintext history ---
+// A captured node exposes at most its current collection window, never a
+// persisted plaintext history.
 func TestCapturedNode_MetricsNeverPersistedAsPlaintext(t *testing.T) {
 	keys := genKeys(t)
 	genesis := genesisWith("net-sec-plaintext", keys.ownerPub, keys.metricsPub)
@@ -249,19 +252,18 @@ func TestCapturedNode_MetricsNeverPersistedAsPlaintext(t *testing.T) {
 	}
 }
 
-// --- Scenario 7: a forged TerminateRequest is dropped immediately — no
-// fan-out, no shutdown ---
+// A forged TerminateRequest is dropped immediately: no fan-out, no shutdown.
 func TestSubmitTerminate_InvalidSignature_Dropped(t *testing.T) {
 	keys := genKeys(t)
 	genesis := genesisWith("net-sec-terminate", keys.ownerPub, keys.metricsPub)
 
 	nodeA, addrA := startNode(t, genesis, "a", nil)
-	nodeB, addrB := startNode(t, genesis, "b", []string{addrA})
-	// B initiates (it's the one seeded with A's address); B's known_peers in
-	// that request teaches A about B too, via HandleGossipRound's Learn() —
-	// so A now has a real peer it could (wrongly) fan out to.
-	nodeB.TriggerGossipRound()
-	waitUntilKnowsAlive(t, nodeA, addrB)
+	nodeB, addrB := startNode(t, genesis, "b", nodeA)
+	// B is A's child, so A has a real active neighbour it could (wrongly)
+	// fan out to.
+	if !nodeA.IsNeighbour(nodeB.Identity()) {
+		t.Fatal("setup: B should be A's active neighbour")
+	}
 
 	clientA, connA := dialReady(t, addrA)
 	defer connA.Close()
@@ -289,13 +291,11 @@ func TestSubmitTerminate_InvalidSignature_Dropped(t *testing.T) {
 	_ = nodeB
 }
 
-// --- Scenario 8: a non-Chronicle client using the exact RPC shape Chronicle
-// uses for metrics, but asking for the data tree instead, is served anyway —
-// "Chronicle only asks for metrics" is Chronicle's own choice, not enforced
-// by the node (SRS 004, limitations section; confirmed against
-// chronicle/sync.go, which drives GossipRound/MerkleChildren/MerkleLeaf/
-// GetObjects with Tree=METRICS — nothing on the node side special-cases the
-// caller). ---
+// A non-Chronicle client using the exact RPC shape Chronicle uses for
+// metrics, but asking for the data tree instead, is served anyway. "Chronicle
+// only asks for metrics" is Chronicle's own choice (it always sends
+// Tree=METRICS); the node does not special-case the caller. This is a known
+// limitation, pinned here so a change in it is noticed.
 func TestNode_DoesNotEnforceMetricsOnlyForNonChronicleCaller(t *testing.T) {
 	keys := genKeys(t)
 	genesis := genesisWith("net-sec-access", keys.ownerPub, keys.metricsPub)
@@ -324,21 +324,6 @@ func TestNode_DoesNotEnforceMetricsOnlyForNonChronicleCaller(t *testing.T) {
 		t.Fatalf("expected the node to serve the data tree to an arbitrary caller (no enforcement exists), got %d objects", len(got.GetObjects()))
 	}
 	_ = n
-}
-
-// waitUntilKnowsAlive polls until n considers addr ALIVE in its membership
-// (peer-learning via a gossip round is asynchronous relative to the
-// TriggerGossipRound call that kicks it off).
-func waitUntilKnowsAlive(t *testing.T, n *node.Node, addr string) {
-	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if n.KnowsAlive(addr) {
-			return
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	t.Fatalf("%s never learned %s is alive", n.Address(), addr)
 }
 
 // waitForObjects polls GetObjects until every id in want is present (syncTree

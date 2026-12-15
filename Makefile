@@ -18,8 +18,7 @@ build:
 test:
 	go test -race ./...
 
-# Single entry point for local checks and (once this project has a git
-# remote) CI: fail fast, cheapest checks first.
+# Single entry point for local checks and CI: fail fast, cheapest checks first.
 check: fmt vet lint build test
 
 ci: check
